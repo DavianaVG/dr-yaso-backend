@@ -14,4 +14,6 @@ Antes de empezar, asegúrate de tener instalado Python,PostgreSQL y Git en tu si
 
 1. Clonar el repositorio:
    ```bash
-   git clone git remote set-url origin https://github.com/DavianaVG/dr-yaso-backend.gits)
+  git clone https://github.com/DavianaVG/Proyecto_YASO_2026.git 
+
+  PROBANDO EL CAMBIO
