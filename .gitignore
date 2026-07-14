@@ -1,0 +1,10 @@
+# Ignorar archivos temporales de Python
+__pycache__/
+*.pyc
+
+# Ignorar archivos de configuración local y credenciales secretas
+.env
+
+# Ignorar carpetas de entornos virtuales (si llegas a crear una)
+venv/
+env/
