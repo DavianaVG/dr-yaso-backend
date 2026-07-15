@@ -1,15 +1,17 @@
+from app.database import engine, Base
+# Importamos explícitamente las clases para que SQLAlchemy las registre obligatoriamente
+from app.models import Voluntario, Visita, voluntario_visita 
 
-from fastapi import FastAPI
+def inicializar_base_de_datos():
+    print("=============================================")
+    print("Iniciando creación de tablas en PostgreSQL...")
+    print("=============================================")
+    
+    # Esta línea crea físicamente las tablas en la base de datos dr_yaso
+    Base.metadata.create_all(bind=engine)
+    
+    print("¡Tablas creadas exitosamente en 'dr_yaso'!")
+    print("=============================================")
 
-app = FastAPI(title="Dr. Yaso Backend API")
-
-@app.get("/")
-def read_root():
-    return {
-        "status": "online",
-        "message": "¡El backend de Dr. Yaso está funcionando perfectamente!"
-    }
-
-@app.get("/items/{item_id}")
-def read_item(item_id: int, q: str = None):
-    return {"item_id": item_id, "q": q}
+if __name__ == "__main__":
+    inicializar_base_de_datos()

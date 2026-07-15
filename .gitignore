@@ -1,10 +1,14 @@
-# Ignorar archivos temporales de Python
+# Entorno virtual
+venv/
+.venv/
+env/
+
+# Temporales de Python
 __pycache__/
 *.pyc
+*.pyo
+*.pyd
 
-# Ignorar archivos de configuración local y credenciales secretas
-.env
-
-# Ignorar carpetas de entornos virtuales (si llegas a crear una)
-venv/
-env/
+# Configuraciones del sistema o editores
+.vscode/
+.DS_Store
