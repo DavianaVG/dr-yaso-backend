@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dr. Yaso - Gestión de Voluntarios</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Iconos de Bootstrap -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+
+    <!-- Navegación -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-danger mb-4 shadow-sm">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="index.html">
+                <i class="bi bi-heart-pulse-fill me-2"></i>Dr. Yaso - Los Teques
+            </a>
+            <div class="navbar-nav ms-auto">
+                <a class="nav-link" href="index.html">Dashboard</a>
+                <a class="nav-link active fw-bold" href="voluntarios.html">Voluntarios</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Contenido Principal -->
+    <div class="container mb-5">
+        
+        <!-- Encabezado y Botón Principal -->
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">
+            <div>
+                <h2 class="fw-bold text-dark mb-1">Módulo de Voluntarios</h2>
+                <p class="text-muted mb-0">Gestión de datos de payasos de hospital y coordinadores</p>
+            </div>
+            <button class="btn btn-danger px-3 shadow-sm" data-bs-toggle="modal" data-bs-target="#modalVoluntario" onclick="prepararFormularioNuevo()">
+                <i class="bi bi-person-plus-fill me-2"></i>Registrar Voluntario
+            </button>
+        </div>
+
+        <!-- Tarjeta Principal con Tabla -->
+        <div class="card border-0 shadow-sm rounded-3">
+            <div class="card-header bg-white py-3 border-0">
+                <div class="row align-items-center">
+                    <div class="col-md-6 mb-2 mb-md-0">
+                        <div class="input-group">
+                            <span class="input-group-text bg-light border-end-0"><i class="bi bi-search text-muted"></i></span>
+                            <input type="text" id="input-buscar" class="form-control bg-light border-start-0" placeholder="Buscar por payaso, nombre o cédula..." onkeyup="filtrarTabla()">
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-4">Nombre Artístico / Nombre Real</th>
+                                <th>Cédula</th>
+                                <th>Teléfono</th>
+                                <th>Estado</th>
+                                <th class="text-end pe-4">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabla-voluntarios">
+                            <!-- Los datos se cargan dinámicamente con JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal para Registrar/Editar Voluntario -->
+    <div class="modal fade" id="modalVoluntario" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header bg-danger text-white">
+                    <h5 class="modal-title fw-bold" id="modalVoluntarioTitulo">Registrar Voluntario</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <form id="form-voluntario">
+                        <input type="hidden" id="voluntario-id">
+                        
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Nombre Artístico (Payaso)</label>
+                            <input type="text" class="form-control" id="nombre-artistico" placeholder="Ej. Dr. Sonrisas" required>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Nombre Real</label>
+                            <input type="text" class="form-control" id="nombre-real" placeholder="Ej. Ana García" required>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label fw-bold">Cédula</label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-light fw-bold text-muted">V-</span>
+                                    <input type="text" class="form-control" id="cedula" placeholder="28.210.914" required>
+                                </div>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label fw-bold">Teléfono</label>
+                                <input type="text" class="form-control" id="telefono" placeholder="0412-0000000" required>
+                            </div>
+                        </div>
+
+                        <div class="text-end mt-4">
+                            <button type="button" class="btn btn-light me-2" data-bs-dismiss="modal">Cancelar</button>
+                            <button type="submit" class="btn btn-danger px-4">Guardar</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="js/voluntarios.js"></script>
+</body>
+</html>

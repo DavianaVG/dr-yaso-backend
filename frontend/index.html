@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dr. Yaso - Dashboard</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Iconos de Bootstrap -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+
+    <!-- Navbar / Barra Superior -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-danger mb-4">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="#">
+                <i class="bi bi-heart-pulse-fill me-2"></i>Dr. Yaso - Los Teques
+            </a>
+            <div class="navbar-nav ms-auto">
+                <a class="nav-link active" href="index.html">Dashboard</a>
+               <a class="nav-link" href="voluntarios.html">Voluntarios</a>
+                <a class="nav-link" href="#">Visitas</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Contenido Principal -->
+    <div class="container">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2>Resumen General</h2>
+            <button class="btn btn-outline-danger btn-sm" onclick="cargarMetricas()">
+                <i class="bi bi-arrow-clockwise"></i> Actualizar
+            </button>
+        </div>
+
+        <!-- Tarjetas de Estadísticas (Métricas) -->
+        <div class="row g-3 mb-4">
+            <!-- Tarjeta 1: Voluntarios -->
+            <div class="col-md-4">
+                <div class="card border-0 shadow-sm rounded-3">
+                    <div class="card-body d-flex align-items-center">
+                        <div class="rounded-circle bg-danger bg-opacity-10 p-3 me-3 text-danger">
+                            <i class="bi bi-people-fill fs-3"></i>
+                        </div>
+                        <div>
+                            <h6 class="card-subtitle text-muted fw-bold">Voluntarios Activos</h6>
+                            <h3 class="card-title mb-0 fw-bolder" id="total-voluntarios">--</h3>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tarjeta 2: Visitas -->
+            <div class="col-md-4">
+                <div class="card border-0 shadow-sm rounded-3">
+                    <div class="card-body d-flex align-items-center">
+                        <div class="rounded-circle bg-warning bg-opacity-20 p-3 me-3 text-warning">
+                            <i class="bi bi-hospital-fill fs-3"></i>
+                        </div>
+                        <div>
+                            <h6 class="card-subtitle text-muted fw-bold">Visitas Realizadas</h6>
+                            <h3 class="card-title mb-0 fw-bolder" id="total-visitas">--</h3>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tarjeta 3: Impacto Social -->
+            <div class="col-md-4">
+                <div class="card border-0 shadow-sm rounded-3">
+                    <div class="card-body d-flex align-items-center">
+                        <div class="rounded-circle bg-success bg-opacity-10 p-3 me-3 text-success">
+                            <i class="bi bi-emoji-smile-fill fs-3"></i>
+                        </div>
+                        <div>
+                            <h6 class="card-subtitle text-muted fw-bold">Personas Impactadas</h6>
+                            <h3 class="card-title mb-0 fw-bolder" id="total-impactados">--</h3>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- Tabla de Visitas Recientes -->
+        <div class="card border-0 shadow-sm rounded-3 mt-4">
+            <div class="card-body p-4">
+                <h5 class="card-title fw-bold mb-3">
+                    <i class="bi bi-clock-history me-2 text-danger"></i>Últimas Visitas
+                </h5>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Fecha</th>
+                                <th>Institución / Lugar</th>
+                                <th>Coordinador a Cargo</th>
+                                <th>Impacto Directo</th>
+                                <th>Estado</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabla-visitas-recientes">
+                            <!-- Datos de ejemplo por ahora -->
+                            <tr>
+                                <td>24/07/2026</td>
+                                <td>Hospital Victorino Santaella</td>
+                                <td>María Pérez</td>
+                                <td><span class="badge bg-danger">45 personas</span></td>
+                                <td><span class="badge bg-success">Completado</span></td>
+                            </tr>
+                            <tr>
+                                <td>20/07/2026</td>
+                                <td>Comedor Infantil El Paso</td>
+                                <td>Carlos Gómez</td>
+                                <td><span class="badge bg-danger">30 personas</span></td>
+                                <td><span class="badge bg-success">Completado</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Script de Bootstrap y tu script de JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="js/dashboard.js"></script>
+</body>
+</html>
