@@ -19,7 +19,7 @@
             </a>
             <div class="navbar-nav ms-auto">
                 <a class="nav-link active" href="index.html">Dashboard</a>
-               <a class="nav-link" href="voluntarios.html">Voluntarios</a>
+                <a class="nav-link" href="voluntarios.html">Voluntarios</a>
                 <a class="nav-link" href="#">Visitas</a>
             </div>
         </div>
@@ -29,7 +29,7 @@
     <div class="container">
         <div class="d-flex justify-content-between align-items-center mb-4">
             <h2>Resumen General</h2>
-            <button class="btn btn-outline-danger btn-sm" onclick="cargarMetricas()">
+            <button class="btn btn-outline-danger btn-sm" onclick="cargarVoluntariosReales()">
                 <i class="bi bi-arrow-clockwise"></i> Actualizar
             </button>
         </div>
@@ -44,8 +44,8 @@
                             <i class="bi bi-people-fill fs-3"></i>
                         </div>
                         <div>
-                            <h6 class="card-subtitle text-muted fw-bold">Voluntarios Activos</h6>
-                            <h3 class="card-title mb-0 fw-bolder" id="total-voluntarios">--</h3>
+                            <h6 class="card-subtitle text-muted fw-bold">Voluntarios Registrados</h6>
+                            <h3 class="card-title mb-0 fw-bolder" id="total-voluntarios">0</h3>
                         </div>
                     </div>
                 </div>
@@ -53,14 +53,14 @@
 
             <!-- Tarjeta 2: Visitas -->
             <div class="col-md-4">
-                <div class="card border-0 shadow-sm rounded-3">
+                <div class="card border-0 shadow-sm rounded-3 opacity-75">
                     <div class="card-body d-flex align-items-center">
-                        <div class="rounded-circle bg-warning bg-opacity-20 p-3 me-3 text-warning">
+                        <div class="rounded-circle bg-secondary bg-opacity-10 p-3 me-3 text-secondary">
                             <i class="bi bi-hospital-fill fs-3"></i>
                         </div>
                         <div>
                             <h6 class="card-subtitle text-muted fw-bold">Visitas Realizadas</h6>
-                            <h3 class="card-title mb-0 fw-bolder" id="total-visitas">--</h3>
+                            <h3 class="card-title mb-0 fw-bolder text-muted" id="total-visitas">N/A</h3>
                         </div>
                     </div>
                 </div>
@@ -68,52 +68,45 @@
 
             <!-- Tarjeta 3: Impacto Social -->
             <div class="col-md-4">
-                <div class="card border-0 shadow-sm rounded-3">
+                <div class="card border-0 shadow-sm rounded-3 opacity-75">
                     <div class="card-body d-flex align-items-center">
-                        <div class="rounded-circle bg-success bg-opacity-10 p-3 me-3 text-success">
+                        <div class="rounded-circle bg-secondary bg-opacity-10 p-3 me-3 text-secondary">
                             <i class="bi bi-emoji-smile-fill fs-3"></i>
                         </div>
                         <div>
                             <h6 class="card-subtitle text-muted fw-bold">Personas Impactadas</h6>
-                            <h3 class="card-title mb-0 fw-bolder" id="total-impactados">--</h3>
+                            <h3 class="card-title mb-0 fw-bolder text-muted" id="total-impactados">N/A</h3>
                         </div>
                     </div>
                 </div>
             </div>
         </div>
-        <!-- Tabla de Visitas Recientes -->
+
+        <!-- Tabla de Voluntarios Registrados -->
         <div class="card border-0 shadow-sm rounded-3 mt-4">
             <div class="card-body p-4">
-                <h5 class="card-title fw-bold mb-3">
-                    <i class="bi bi-clock-history me-2 text-danger"></i>Últimas Visitas
-                </h5>
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="card-title fw-bold mb-0">
+                        <i class="bi bi-person-lines-fill me-2 text-danger"></i>Voluntarios Registrados (Datos Reales)
+                    </h5>
+                    <a href="voluntarios.html" class="btn btn-danger btn-sm">
+                        <i class="bi bi-plus-lg me-1"></i>Gestionar / Registrar
+                    </a>
+                </div>
+                
                 <div class="table-responsive">
                     <table class="table table-hover align-middle">
                         <thead class="table-light">
                             <tr>
-                                <th>Fecha</th>
-                                <th>Institución / Lugar</th>
-                                <th>Coordinador a Cargo</th>
-                                <th>Impacto Directo</th>
-                                <th>Estado</th>
+                                <th>Cédula</th>
+                                <th>Nombre Completo</th>
+                                <th>Nombre Clown</th>
+                                <th>Teléfono</th>
+                                <th>Estatus Operativo</th>
                             </tr>
                         </thead>
-                        <tbody id="tabla-visitas-recientes">
-                            <!-- Datos de ejemplo por ahora -->
-                            <tr>
-                                <td>24/07/2026</td>
-                                <td>Hospital Victorino Santaella</td>
-                                <td>María Pérez</td>
-                                <td><span class="badge bg-danger">45 personas</span></td>
-                                <td><span class="badge bg-success">Completado</span></td>
-                            </tr>
-                            <tr>
-                                <td>20/07/2026</td>
-                                <td>Comedor Infantil El Paso</td>
-                                <td>Carlos Gómez</td>
-                                <td><span class="badge bg-danger">30 personas</span></td>
-                                <td><span class="badge bg-success">Completado</span></td>
-                            </tr>
+                        <tbody id="tabla-voluntarios-recientes">
+                            <!-- Los datos reales cargados desde FastAPI se insertarán aquí dinámicamente -->
                         </tbody>
                     </table>
                 </div>
@@ -121,8 +114,77 @@
         </div>
     </div>
 
-    <!-- Script de Bootstrap y tu script de JS -->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="js/dashboard.js"></script>
+    <!-- Scripts JS -->
+    <script>
+        const API_URL = "http://127.0.0.1:8000/api/voluntarios";
+
+        async function cargarVoluntariosReales() {
+            try {
+                const response = await fetch(API_URL);
+                if (!response.ok) throw new Error("Error al consultar la API backend");
+
+                const voluntarios = await response.json();
+                
+                // Actualizar contador
+                const totalEl = document.getElementById("total-voluntarios");
+                if (totalEl) totalEl.innerText = voluntarios.length;
+
+                const tbody = document.getElementById("tabla-voluntarios-recientes");
+                if (!tbody) return;
+                
+                tbody.innerHTML = ""; // Limpiar tabla
+
+                if (voluntarios.length === 0) {
+                    tbody.innerHTML = `
+                        <tr>
+                            <td colspan="5" class="text-center text-muted py-4">
+                                <i class="bi bi-inbox fs-2 d-block mb-2"></i>
+                                No hay voluntarios registrados aún.
+                            </td>
+                        </tr>`;
+                    return;
+                }
+
+                // Renderizar registros con los campos actualizados
+                voluntarios.forEach(vol => {
+                    const estaActivo = vol.activo !== undefined ? vol.activo : vol.estatus_operativo;
+                    const estatusBadge = estaActivo 
+                        ? '<span class="badge bg-success">Activo</span>' 
+                        : '<span class="badge bg-secondary">Inactivo</span>';
+
+                    const clown = vol.stage_name || vol.nombre_clown || "";
+                    const nombreClownTexto = (clown && clown.trim() !== "" && clown !== "string") 
+                        ? clown 
+                        : "Sin asignar";
+
+                    const fila = `
+                        <tr>
+                            <td class="fw-bold">${vol.cedula}</td>
+                            <td>${vol.nombre || vol.nombres} ${vol.apellido || vol.apellidos}</td>
+                            <td><span class="badge bg-danger bg-opacity-10 text-danger fw-bold">${nombreClownTexto}</span></td>
+                            <td>${vol.telefono}</td>
+                            <td>${estatusBadge}</td>
+                        </tr>`;
+                    tbody.innerHTML += fila;
+                });
+
+            } catch (error) {
+                console.error("Error cargando los voluntarios:", error);
+                const tbody = document.getElementById("tabla-voluntarios-recientes");
+                if (tbody) {
+                    tbody.innerHTML = `
+                        <tr>
+                            <td colspan="5" class="text-center text-danger py-4">
+                                <i class="bi bi-exclamation-triangle fs-2 d-block mb-2"></i>
+                                No se pudo conectar con el servidor backend (FastAPI). Verifica que esté en ejecución.
+                            </td>
+                        </tr>`;
+                }
+            }
+        }
+
+        // Cargar datos automáticamente al abrir la página
+        document.addEventListener("DOMContentLoaded", cargarVoluntariosReales);
+    </script>
 </body>
 </html>

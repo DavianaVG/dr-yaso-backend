@@ -1,12 +1,15 @@
-from pydantic import BaseModel, EmailStr
-from typing import Optional
+# schemas.py
+from pydantic import BaseModel
+
 
 class VoluntarioBase(BaseModel):
+    cedula: str
     nombre: str
     apellido: str
-    cedula: str
-    stage_name: Optional[str] = None
-    email: EmailStr
+    stage_name: str|None = None
+    email: str
+    telefono: str
+    activo: bool = True  # Campo activo con True por defecto
 
 class VoluntarioCreate(VoluntarioBase):
     pass
