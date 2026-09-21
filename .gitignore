@@ -1,3 +1,4 @@
+#Archivo que evita que se almacene basura de python.
 # Entorno virtual
 venv/
 .venv/
