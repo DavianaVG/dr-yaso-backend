@@ -1,5 +1,3 @@
-INSERT OR REPLACE INTO voluntarios (cedula, nombre, apellido, stage_name, email, telefono, activo) VALUES
-...
 INSERT INTO voluntarios (cedula, nombre, apellido, stage_name, email, telefono, activo) VALUES
 ('V-27600426', 'Joikert', 'Rodriguez', 'Acuarelo', 'chinojoikert@gmail.com', '+584242647565', 1),
 ('V-30222914', 'Juan', 'Carmona', 'Amor', 'Ejemplo@gmail.com', '+584122222222', 1),
