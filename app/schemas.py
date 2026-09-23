@@ -2,6 +2,8 @@ import re
 
 from pydantic import BaseModel, EmailStr, field_validator
 
+from app.models import UserRole
+
 
 CEDULA_PATTERN = re.compile(r'^[VEJ]-\d{6,8}$', re.IGNORECASE)
 NOMBRE_PATTERN = re.compile(r"^[^\W\d_]+(?:[ '-][^\W\d_]+)*$", re.UNICODE)
@@ -56,3 +58,30 @@ class VoluntarioResponse(VoluntarioBase):
 
     class Config:
         from_attributes = True
+
+
+class UserCreate(BaseModel):
+    email: EmailStr
+    password: str
+    role: UserRole = UserRole.VOLUNTARIO
+
+
+class UserOut(BaseModel):
+    id: int
+    email: EmailStr
+    role: UserRole
+    is_active: bool
+
+    class Config:
+        from_attributes = True
+
+
+class Token(BaseModel):
+    access_token: str
+    token_type: str
+    role: UserRole
+
+
+class TokenData(BaseModel):
+    email: str | None = None
+    role: str | None = None

@@ -1,8 +1,11 @@
 from fastapi import APIRouter, Depends, FastAPI, HTTPException
+from fastapi import status
+from fastapi.security import OAuth2PasswordRequestForm
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
 from app import database, models, schemas
+from app.security import create_access_token, get_password_hash, verify_password
 
 # 1. Crear las tablas en la base de datos
 models.Base.metadata.create_all(bind=database.engine)
@@ -69,6 +72,64 @@ def eliminar_voluntario(voluntario_id: int, db: Session = Depends(database.get_d
     db.delete(voluntario_db)
     db.commit()
     return {"mensaje": "Voluntario eliminado correctamente"}
+
+
+@router.post(
+    "/auth/register",
+    response_model=schemas.UserOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def register_user(user_data: schemas.UserCreate, db: Session = Depends(database.get_db)):
+    existing_user = db.query(models.User).filter(
+        models.User.email == user_data.email
+    ).first()
+    if existing_user:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="El correo electrónico ya está registrado.",
+        )
+
+    new_user = models.User(
+        email=user_data.email,
+        hashed_password=get_password_hash(user_data.password),
+        role=user_data.role,
+    )
+    db.add(new_user)
+    db.commit()
+    db.refresh(new_user)
+    return new_user
+
+
+@router.post("/auth/login", response_model=schemas.Token)
+def login(
+    form_data: OAuth2PasswordRequestForm = Depends(),
+    db: Session = Depends(database.get_db),
+):
+    user = db.query(models.User).filter(
+        models.User.email == form_data.username
+    ).first()
+
+    if not user or not verify_password(form_data.password, user.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Credenciales incorrectas",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Usuario inactivo",
+        )
+
+    access_token = create_access_token(
+        data={"sub": user.email, "role": user.role.value}
+    )
+    return {
+        "access_token": access_token,
+        "token_type": "bearer",
+        "role": user.role,
+    }
 
 # 6. Registrar el router en la aplicación FastAPI
 app.include_router(router)
