@@ -4,7 +4,8 @@ from fastapi.security import OAuth2PasswordRequestForm
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
-from app import database, models, schemas
+from app import database, dependencies, models, schemas
+from app.routers import visits
 from app.security import create_access_token, get_password_hash, verify_password
 
 # 1. Crear las tablas en la base de datos
@@ -36,12 +37,19 @@ def read_root():
     return {"mensaje": "API de Dr. Yaso funcionando correctamente"}
 
 @router.get("/voluntarios", response_model=list[schemas.VoluntarioResponse])
-def obtener_voluntarios(db: Session = Depends(database.get_db)):
+def obtener_voluntarios(
+    db: Session = Depends(database.get_db),
+    current_user: models.User = Depends(dependencies.require_coordinador_general),
+):
     voluntarios = db.query(models.Voluntario).all()
     return voluntarios
 
-@router.post("/voluntarios", response_model=schemas.VoluntarioResponse)
-def crear_voluntario(voluntario: schemas.VoluntarioCreate, db: Session = Depends(database.get_db)):
+@router.post("/voluntarios", response_model=schemas.VoluntarioResponse, status_code=status.HTTP_201_CREATED)
+def crear_voluntario(
+    voluntario: schemas.VoluntarioCreate,
+    db: Session = Depends(database.get_db),
+    current_user: models.User = Depends(dependencies.require_coordinador_general),
+):
     nuevo_voluntario = models.Voluntario(**voluntario.model_dump())
     db.add(nuevo_voluntario)
     db.commit()
@@ -49,9 +57,14 @@ def crear_voluntario(voluntario: schemas.VoluntarioCreate, db: Session = Depends
     return nuevo_voluntario
 
 @router.put("/voluntarios/{voluntario_id}", response_model=schemas.VoluntarioResponse)
-def actualizar_voluntario(voluntario_id: int, datos: schemas.VoluntarioCreate, db: Session = Depends(database.get_db)):
+def actualizar_voluntario(
+    voluntario_id: int,
+    datos: schemas.VoluntarioCreate,
+    db: Session = Depends(database.get_db),
+    current_user: models.User = Depends(dependencies.require_coordinador_general),
+):
     voluntario_db = db.query(models.Voluntario).filter(models.Voluntario.id == voluntario_id).first()
-    
+
     if not voluntario_db:
         raise HTTPException(status_code=404, detail="Voluntario no encontrado")
 
@@ -63,7 +76,11 @@ def actualizar_voluntario(voluntario_id: int, datos: schemas.VoluntarioCreate, d
     return voluntario_db
 
 @router.delete("/voluntarios/{voluntario_id}")
-def eliminar_voluntario(voluntario_id: int, db: Session = Depends(database.get_db)):
+def eliminar_voluntario(
+    voluntario_id: int,
+    db: Session = Depends(database.get_db),
+    current_user: models.User = Depends(dependencies.require_coordinador_general),
+):
     voluntario_db = db.query(models.Voluntario).filter(models.Voluntario.id == voluntario_id).first()
 
     if not voluntario_db:
@@ -133,3 +150,4 @@ def login(
 
 # 6. Registrar el router en la aplicación FastAPI
 app.include_router(router)
+app.include_router(visits.router)

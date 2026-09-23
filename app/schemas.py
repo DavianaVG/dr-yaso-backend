@@ -1,13 +1,15 @@
 import re
+from datetime import datetime
 
-from pydantic import BaseModel, EmailStr, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
-from app.models import UserRole
+from app.models import AttendanceStatus, UserRole, VisitStatus
 
 
 CEDULA_PATTERN = re.compile(r'^[VEJ]-\d{6,8}$', re.IGNORECASE)
 NOMBRE_PATTERN = re.compile(r"^[^\W\d_]+(?:[ '-][^\W\d_]+)*$", re.UNICODE)
 TELEFONO_PATTERN = re.compile(r'^\+58\d{10}$')
+
 
 class VoluntarioBase(BaseModel):
     cedula: str
@@ -56,8 +58,7 @@ class VoluntarioCreate(VoluntarioBase):
 class VoluntarioResponse(VoluntarioBase):
     id: int
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class UserCreate(BaseModel):
@@ -72,8 +73,7 @@ class UserOut(BaseModel):
     role: UserRole
     is_active: bool
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class Token(BaseModel):
@@ -85,3 +85,63 @@ class Token(BaseModel):
 class TokenData(BaseModel):
     email: str | None = None
     role: str | None = None
+
+
+class AttendanceCreate(BaseModel):
+    user_id: int | None = None
+    voluntario_id: int | None = None
+    status: AttendanceStatus = AttendanceStatus.PRESENT
+    notes: str | None = None
+
+    @property
+    def target_person_id(self) -> int:
+        if self.voluntario_id is not None:
+            return self.voluntario_id
+        if self.user_id is not None:
+            return self.user_id
+        raise ValueError("Debe enviar user_id o voluntario_id")
+
+
+class AttendanceOut(BaseModel):
+    id: int
+    visit_id: int
+    user_id: int | None = None
+    voluntario_id: int | None = None
+    status: AttendanceStatus
+    notes: str | None = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class VisitBase(BaseModel):
+    title: str
+    location: str
+    scheduled_at: datetime
+    description: str | None = None
+
+
+class VisitCreate(VisitBase):
+    pass
+
+
+class VisitUpdate(BaseModel):
+    title: str | None = None
+    location: str | None = None
+    scheduled_at: datetime | None = None
+    description: str | None = None
+    status: VisitStatus | None = None
+    closing_notes: str | None = None
+
+
+class VisitClose(BaseModel):
+    closing_notes: str | None = None
+
+
+class VisitOut(VisitBase):
+    id: int
+    status: VisitStatus
+    closing_notes: str | None = None
+    created_at: datetime
+    attendances: list[AttendanceOut] = Field(default_factory=list)
+
+    model_config = ConfigDict(from_attributes=True)
