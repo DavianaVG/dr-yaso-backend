@@ -149,6 +149,19 @@ class AuthAndPermissionTests(unittest.TestCase):
         self.assertEqual(attendance_response.json()[0]["visit_id"], visit_id)
         self.assertEqual(attendance_response.json()[0]["voluntario_id"], voluntario_id)
 
+        monthly_visits_response = self.client.get(
+            f"/api/voluntarios/{voluntario_id}/visitas?mes=10&a%C3%B1o=2026",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        self.assertEqual(monthly_visits_response.status_code, 200)
+        self.assertEqual([visit["id"] for visit in monthly_visits_response.json()], [visit_id])
+
+        invalid_filter_response = self.client.get(
+            f"/api/voluntarios/{voluntario_id}/visitas?mes=10",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        self.assertEqual(invalid_filter_response.status_code, 400)
+
         update_response = self.client.patch(
             f"/api/visits/{visit_id}",
             headers={"Authorization": f"Bearer {token}"},
@@ -165,6 +178,80 @@ class AuthAndPermissionTests(unittest.TestCase):
         self.assertEqual(close_response.status_code, 200)
         self.assertEqual(close_response.json()["status"], "completada")
         self.assertIn("Jornada finalizada", close_response.json()["closing_notes"])
+
+    def test_password_recovery_and_coordinator_management(self):
+        register_response = self.client.post(
+            "/api/auth/register",
+            json={
+                "email": "admin@example.com",
+                "password": "Secret123",
+                "role": "coordinador_general",
+            },
+        )
+        self.assertEqual(register_response.status_code, 201)
+
+        login_response = self.client.post(
+            "/api/auth/login",
+            data={"username": "admin@example.com", "password": "Secret123"},
+        )
+        token = login_response.json()["access_token"]
+        headers = {"Authorization": f"Bearer {token}"}
+
+        create_response = self.client.post(
+            "/api/coordinadores/",
+            headers=headers,
+            json={
+                "email": "second-admin@example.com",
+                "password": "Secret123",
+                "nombre": "Segundo",
+                "apellido": "Admin",
+            },
+        )
+        self.assertEqual(create_response.status_code, 201)
+        second_id = create_response.json()["id"]
+        self.assertTrue(create_response.json()["activo"])
+
+        deactivate_response = self.client.patch(
+            f"/api/coordinadores/{second_id}",
+            headers=headers,
+            json={"activo": False},
+        )
+        self.assertEqual(deactivate_response.status_code, 200)
+        self.assertFalse(deactivate_response.json()["activo"])
+
+        last_active_response = self.client.patch(
+            "/api/coordinadores/1",
+            headers=headers,
+            json={"activo": False},
+        )
+        self.assertEqual(last_active_response.status_code, 400)
+
+        change_response = self.client.post(
+            "/api/auth/change-password",
+            headers=headers,
+            json={"old_password": "Secret123", "new_password": "NewSecret123"},
+        )
+        self.assertEqual(change_response.status_code, 200)
+
+        forgot_response = self.client.post(
+            "/api/auth/forgot-password",
+            json={"email": "admin@example.com"},
+        )
+        self.assertEqual(forgot_response.status_code, 200)
+        reset_response = self.client.post(
+            "/api/auth/reset-password",
+            json={
+                "token": forgot_response.json()["reset_token"],
+                "new_password": "ResetSecret123",
+            },
+        )
+        self.assertEqual(reset_response.status_code, 200)
+
+        final_login_response = self.client.post(
+            "/api/auth/login",
+            data={"username": "admin@example.com", "password": "ResetSecret123"},
+        )
+        self.assertEqual(final_login_response.status_code, 200)
 
 
 if __name__ == "__main__":

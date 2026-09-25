@@ -87,26 +87,56 @@ class TokenData(BaseModel):
     role: str | None = None
 
 
+class ChangePasswordSchema(BaseModel):
+    old_password: str
+    new_password: str
+
+
+class ForgotPasswordRequestSchema(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordSchema(BaseModel):
+    token: str
+    new_password: str
+
+
+class UserCreateSchema(BaseModel):
+    email: EmailStr
+    password: str
+    nombre: str | None = None
+    apellido: str | None = None
+
+
+class UserUpdateSchema(BaseModel):
+    email: EmailStr | None = None
+    nombre: str | None = None
+    apellido: str | None = None
+    activo: bool | None = None
+
+
+class UserResponseSchema(BaseModel):
+    id: int
+    email: EmailStr
+    nombre: str | None = None
+    apellido: str | None = None
+    role: UserRole
+    activo: bool = Field(validation_alias="is_active", serialization_alias="activo")
+    created_at: datetime | None = None
+
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True)
+
+
 class AttendanceCreate(BaseModel):
-    user_id: int | None = None
-    voluntario_id: int | None = None
+    voluntario_id: int
     status: AttendanceStatus = AttendanceStatus.PRESENT
     notes: str | None = None
-
-    @property
-    def target_person_id(self) -> int:
-        if self.voluntario_id is not None:
-            return self.voluntario_id
-        if self.user_id is not None:
-            return self.user_id
-        raise ValueError("Debe enviar user_id o voluntario_id")
 
 
 class AttendanceOut(BaseModel):
     id: int
     visit_id: int
-    user_id: int | None = None
-    voluntario_id: int | None = None
+    voluntario_id: int
     status: AttendanceStatus
     notes: str | None = None
 

@@ -96,26 +96,16 @@ def register_attendance(
         raise HTTPException(status_code=404, detail="Visita no encontrada")
 
     for attendance_in in attendances:
-        if attendance_in.voluntario_id is not None:
-            volunteer = db.query(models.Voluntario).filter(models.Voluntario.id == attendance_in.voluntario_id).first()
-            if not volunteer:
-                raise HTTPException(
-                    status_code=404,
-                    detail=f"Voluntario con id {attendance_in.voluntario_id} no encontrado",
-                )
-            user_id = None
-            volunteer_id = attendance_in.voluntario_id
-        else:
-            user = db.query(models.User).filter(models.User.id == attendance_in.user_id).first()
-            if not user:
-                raise HTTPException(status_code=404, detail=f"Usuario con id {attendance_in.user_id} no encontrado")
-            user_id = attendance_in.user_id
-            volunteer_id = None
+        volunteer = db.query(models.Voluntario).filter(models.Voluntario.id == attendance_in.voluntario_id).first()
+        if not volunteer:
+            raise HTTPException(
+                status_code=404,
+                detail=f"Voluntario con id {attendance_in.voluntario_id} no encontrado",
+            )
 
         record = models.Attendance(
             visit_id=visit_id,
-            user_id=user_id,
-            voluntario_id=volunteer_id,
+            voluntario_id=attendance_in.voluntario_id,
             status=attendance_in.status,
             notes=attendance_in.notes,
         )

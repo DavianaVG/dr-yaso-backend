@@ -19,9 +19,11 @@ class User(Base):
     id = Column(Integer, primary_key=True, index=True)
     email = Column(String, unique=True, index=True, nullable=False)
     hashed_password = Column(String, nullable=False)
+    nombre = Column(String, nullable=True)
+    apellido = Column(String, nullable=True)
     role = Column(Enum(UserRole), default=UserRole.VOLUNTARIO, nullable=False)
     is_active = Column(Boolean, default=True)
-    attendances = relationship("Attendance", back_populates="user")
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
 
 class Voluntario(Base):
@@ -70,11 +72,9 @@ class Attendance(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     visit_id = Column(Integer, ForeignKey("visits.id"), nullable=False)
-    user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
-    voluntario_id = Column(Integer, ForeignKey("voluntarios.id"), nullable=True)
+    voluntario_id = Column(Integer, ForeignKey("voluntarios.id"), nullable=False)
     status = Column(Enum(AttendanceStatus), default=AttendanceStatus.PRESENT, nullable=False)
-    notes = Column(String(255), nullable=True)
+    notes = Column(Text, nullable=True)
 
     visit = relationship("Visit", back_populates="attendances")
-    user = relationship("User", back_populates="attendances")
     voluntario = relationship("Voluntario", back_populates="attendances")

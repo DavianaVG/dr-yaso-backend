@@ -1,11 +1,12 @@
-from fastapi import APIRouter, Depends, FastAPI, HTTPException
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query
 from fastapi import status
 from fastapi.security import OAuth2PasswordRequestForm
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
+from sqlalchemy import extract
 
 from app import database, dependencies, models, schemas
-from app.routers import visits
+from app.routers import auth, coordinadores, visits
 from app.security import create_access_token, get_password_hash, verify_password
 
 # 1. Crear las tablas en la base de datos
@@ -55,6 +56,31 @@ def crear_voluntario(
     db.commit()
     db.refresh(nuevo_voluntario)
     return nuevo_voluntario
+
+@router.get("/voluntarios/{voluntario_id}/visitas", response_model=list[schemas.VisitOut])
+def obtener_visitas_voluntario(
+    voluntario_id: int,
+    mes: int | None = Query(None, ge=1, le=12, description="Número del mes (1-12)"),
+    año: int | None = Query(None, ge=1, description="Año de la visita"),
+    db: Session = Depends(database.get_db),
+    current_user: models.User = Depends(dependencies.get_current_user),
+):
+    volunteer = db.query(models.Voluntario).filter(models.Voluntario.id == voluntario_id).first()
+    if not volunteer:
+        raise HTTPException(status_code=404, detail="Voluntario no encontrado")
+    if (mes is None) != (año is None):
+        raise HTTPException(status_code=400, detail="mes y año deben enviarse juntos")
+
+    query = db.query(models.Visit).join(models.Attendance).filter(
+        models.Attendance.voluntario_id == voluntario_id
+    )
+    if mes is not None and año is not None:
+        query = query.filter(
+            extract("month", models.Visit.scheduled_at) == mes,
+            extract("year", models.Visit.scheduled_at) == año,
+        )
+
+    return query.distinct().order_by(models.Visit.scheduled_at.desc()).all()
 
 @router.put("/voluntarios/{voluntario_id}", response_model=schemas.VoluntarioResponse)
 def actualizar_voluntario(
@@ -150,4 +176,6 @@ def login(
 
 # 6. Registrar el router en la aplicación FastAPI
 app.include_router(router)
+app.include_router(auth.router)
+app.include_router(coordinadores.router)
 app.include_router(visits.router)
