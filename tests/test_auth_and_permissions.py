@@ -1,12 +1,27 @@
 import unittest
+from html.parser import HTMLParser
+from unittest.mock import AsyncMock, patch
+from urllib.parse import parse_qs, urlparse
 
 from fastapi.testclient import TestClient
+from fastapi_mail import MessageType
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app import database, models
 from app.main import app
+from app.routers import auth as auth_router
+
+
+class AnchorParser(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.hrefs = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "a":
+            self.hrefs.extend(value for name, value in attrs if name == "href")
 
 
 class AuthAndPermissionTests(unittest.TestCase):
@@ -233,15 +248,23 @@ class AuthAndPermissionTests(unittest.TestCase):
         )
         self.assertEqual(change_response.status_code, 200)
 
-        forgot_response = self.client.post(
-            "/api/auth/forgot-password",
-            json={"email": "admin@example.com"},
-        )
+        with patch.object(auth_router, "FastMail") as fast_mail:
+            fast_mail.return_value.send_message = AsyncMock()
+            forgot_response = self.client.post(
+                "/api/auth/forgot-password",
+                json={"email": "admin@example.com"},
+            )
         self.assertEqual(forgot_response.status_code, 200)
+        self.assertNotIn("reset_token", forgot_response.json())
+        sent_message = fast_mail.return_value.send_message.await_args.args[0]
+        self.assertEqual(sent_message.subtype, MessageType.html)
+        anchor_parser = AnchorParser()
+        anchor_parser.feed(sent_message.body)
+        reset_token = parse_qs(urlparse(anchor_parser.hrefs[0]).query)["token"][0]
         reset_response = self.client.post(
             "/api/auth/reset-password",
             json={
-                "token": forgot_response.json()["reset_token"],
+                "token": reset_token,
                 "new_password": "ResetSecret123",
             },
         )
