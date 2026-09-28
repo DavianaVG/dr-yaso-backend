@@ -148,6 +148,34 @@ class AuthAndPermissionTests(unittest.TestCase):
         )
         self.assertEqual(volunteer_create.status_code, 201)
         voluntario_id = volunteer_create.json()["id"]
+        volunteer_data = volunteer_create.json()
+        self.assertTrue(volunteer_data["user_id"])
+        self.assertTrue(volunteer_data["temp_password"])
+
+        volunteer_login = self.client.post(
+            "/api/auth/login",
+            data={
+                "username": "luis@example.com",
+                "password": volunteer_data["temp_password"],
+            },
+        )
+        self.assertEqual(volunteer_login.status_code, 200)
+
+        duplicate_volunteer = self.client.post(
+            "/api/voluntarios",
+            headers={"Authorization": f"Bearer {token}"},
+            json={
+                "cedula": "V-98765432",
+                "nombre": "Luis",
+                "apellido": "Pérez",
+                "stage_name": "Lucho",
+                "email": "luis@example.com",
+                "telefono": "04141234567",
+                "activo": True,
+            },
+        )
+        self.assertEqual(duplicate_volunteer.status_code, 400)
+        self.assertIn("Ya existe un voluntario", duplicate_volunteer.json()["detail"])
 
         attendance_response = self.client.post(
             f"/api/visits/{visit_id}/attendance",

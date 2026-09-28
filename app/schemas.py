@@ -57,8 +57,13 @@ class VoluntarioCreate(VoluntarioBase):
 
 class VoluntarioResponse(VoluntarioBase):
     id: int
+    user_id: int | None = None
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class VoluntarioCreatedResponse(VoluntarioResponse):
+    temp_password: str
 
 
 class UserCreate(BaseModel):

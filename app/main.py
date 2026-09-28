@@ -2,8 +2,10 @@ from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query
 from fastapi import status
 from fastapi.security import OAuth2PasswordRequestForm
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy.orm import Session
 from sqlalchemy import extract
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+import secrets
 
 from app import database, dependencies, models, schemas
 from app.routers import auth, coordinadores, visits
@@ -11,6 +13,7 @@ from app.security import create_access_token, get_password_hash, verify_password
 
 # 1. Crear las tablas en la base de datos
 models.Base.metadata.create_all(bind=database.engine)
+database.ensure_schema()
 
 # 2. Instanciar la aplicación principal
 app = FastAPI(
@@ -45,17 +48,60 @@ def obtener_voluntarios(
     voluntarios = db.query(models.Voluntario).all()
     return voluntarios
 
-@router.post("/voluntarios", response_model=schemas.VoluntarioResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/voluntarios",
+    response_model=schemas.VoluntarioCreatedResponse,
+    status_code=status.HTTP_201_CREATED,
+)
 def crear_voluntario(
     voluntario: schemas.VoluntarioCreate,
     db: Session = Depends(database.get_db),
     current_user: models.User = Depends(dependencies.require_coordinador_general),
 ):
-    nuevo_voluntario = models.Voluntario(**voluntario.model_dump())
-    db.add(nuevo_voluntario)
-    db.commit()
-    db.refresh(nuevo_voluntario)
-    return nuevo_voluntario
+    voluntario_existente = db.query(models.Voluntario).filter(
+        (models.Voluntario.cedula == voluntario.cedula)
+        | (models.Voluntario.email == voluntario.email)
+        | (models.Voluntario.telefono == voluntario.telefono)
+    ).first()
+    usuario_existente = db.query(models.User).filter(
+        models.User.email == voluntario.email
+    ).first()
+    if voluntario_existente or usuario_existente:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Ya existe un voluntario con esa cédula, correo o teléfono",
+        )
+
+    temp_password = f"Yaso#{secrets.token_hex(3)}1"
+    nuevo_usuario = models.User(
+        email=str(voluntario.email),
+        hashed_password=get_password_hash(temp_password),
+        nombre=voluntario.nombre,
+        apellido=voluntario.apellido,
+        role=models.UserRole.VOLUNTARIO,
+    )
+    db.add(nuevo_usuario)
+
+    try:
+        db.flush()
+        nuevo_voluntario = models.Voluntario(
+            user_id=nuevo_usuario.id,
+            **voluntario.model_dump(),
+        )
+        db.add(nuevo_voluntario)
+        db.commit()
+        db.refresh(nuevo_voluntario)
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Ya existe un usuario o voluntario con esos datos",
+        )
+
+    return {
+        **schemas.VoluntarioResponse.model_validate(nuevo_voluntario).model_dump(),
+        "temp_password": temp_password,
+    }
 
 @router.get("/voluntarios/{voluntario_id}/visitas", response_model=list[schemas.VisitOut])
 def obtener_visitas_voluntario(

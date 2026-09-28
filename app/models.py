@@ -24,12 +24,14 @@ class User(Base):
     role = Column(Enum(UserRole), default=UserRole.VOLUNTARIO, nullable=False)
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    voluntario = relationship("Voluntario", back_populates="user", uselist=False)
 
 
 class Voluntario(Base):
     __tablename__ = "voluntarios"
 
     id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), unique=True, nullable=True)
     cedula = Column(String, unique=True, index=True, nullable=False)
     nombre = Column(String, nullable=False)
     apellido = Column(String, nullable=False)
@@ -37,6 +39,7 @@ class Voluntario(Base):
     email = Column(String, unique=True, index=True, nullable=False)
     telefono = Column(String, unique=True, nullable=False)
     activo = Column(Boolean, default=True)
+    user = relationship("User", back_populates="voluntario")
     attendances = relationship("Attendance", back_populates="voluntario")
 
 
