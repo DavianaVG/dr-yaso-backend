@@ -130,6 +130,12 @@ def reset_password(
     if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Usuario no encontrado")
 
+    if verify_password(data.new_password, user.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="La nueva contraseña no puede ser igual a una contraseña utilizada previamente",
+        )
+
     user.hashed_password = get_password_hash(data.new_password)
     db.commit()
     return {"message": "Contraseña restablecida exitosamente"}

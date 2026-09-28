@@ -244,7 +244,7 @@ class AuthAndPermissionTests(unittest.TestCase):
         change_response = self.client.post(
             "/api/auth/change-password",
             headers=headers,
-            json={"old_password": "Secret123", "new_password": "NewSecret123"},
+            json={"old_password": "Secret123", "new_password": "NewSecret123!"},
         )
         self.assertEqual(change_response.status_code, 200)
 
@@ -261,18 +261,37 @@ class AuthAndPermissionTests(unittest.TestCase):
         anchor_parser = AnchorParser()
         anchor_parser.feed(sent_message.body)
         reset_token = parse_qs(urlparse(anchor_parser.hrefs[0]).query)["token"][0]
+        weak_password_response = self.client.post(
+            "/api/auth/reset-password",
+            json={
+                "token": reset_token,
+                "new_password": "weakpassword",
+            },
+        )
+        self.assertEqual(weak_password_response.status_code, 422)
+
+        reused_password_response = self.client.post(
+            "/api/auth/reset-password",
+            json={
+                "token": reset_token,
+                "new_password": "NewSecret123!",
+            },
+        )
+        self.assertEqual(reused_password_response.status_code, 400)
+        self.assertIn("no puede ser igual", reused_password_response.json()["detail"])
+
         reset_response = self.client.post(
             "/api/auth/reset-password",
             json={
                 "token": reset_token,
-                "new_password": "ResetSecret123",
+                "new_password": "ResetSecret123!",
             },
         )
         self.assertEqual(reset_response.status_code, 200)
 
         final_login_response = self.client.post(
             "/api/auth/login",
-            data={"username": "admin@example.com", "password": "ResetSecret123"},
+            data={"username": "admin@example.com", "password": "ResetSecret123!"},
         )
         self.assertEqual(final_login_response.status_code, 200)
 

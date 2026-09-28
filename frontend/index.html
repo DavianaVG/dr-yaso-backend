@@ -65,95 +65,6 @@
         </div>
     </nav>
 
-    <!-- Contenido Principal -->
-    <div class="container">
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <h2>Resumen General</h2>
-            <button class="btn btn-outline-danger btn-sm" onclick="cargarVoluntariosReales()">
-                <i class="bi bi-arrow-clockwise"></i> Actualizar
-            </button>
-        </div>
-
-        <!-- Tarjetas de Estadísticas (Métricas) -->
-        <div class="row g-3 mb-4">
-            <!-- Tarjeta 1: Voluntarios -->
-            <div class="col-md-4">
-                <div class="card border-0 shadow-sm rounded-3">
-                    <div class="card-body d-flex align-items-center">
-                        <div class="rounded-circle bg-danger bg-opacity-10 p-3 me-3 text-danger">
-                            <i class="bi bi-people-fill fs-3"></i>
-                        </div>
-                        <div>
-                            <h6 class="card-subtitle text-muted fw-bold">Voluntarios Registrados</h6>
-                            <h3 class="card-title mb-0 fw-bolder" id="total-voluntarios">0</h3>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Tarjeta 2: Visitas -->
-            <div class="col-md-4">
-                <div class="card border-0 shadow-sm rounded-3 opacity-75">
-                    <div class="card-body d-flex align-items-center">
-                        <div class="rounded-circle bg-secondary bg-opacity-10 p-3 me-3 text-secondary">
-                            <i class="bi bi-hospital-fill fs-3"></i>
-                        </div>
-                        <div>
-                            <h6 class="card-subtitle text-muted fw-bold">Visitas Realizadas</h6>
-                            <h3 class="card-title mb-0 fw-bolder text-muted" id="total-visitas">N/A</h3>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Tarjeta 3: Impacto Social -->
-            <div class="col-md-4">
-                <div class="card border-0 shadow-sm rounded-3 opacity-75">
-                    <div class="card-body d-flex align-items-center">
-                        <div class="rounded-circle bg-secondary bg-opacity-10 p-3 me-3 text-secondary">
-                            <i class="bi bi-emoji-smile-fill fs-3"></i>
-                        </div>
-                        <div>
-                            <h6 class="card-subtitle text-muted fw-bold">Personas Impactadas</h6>
-                            <h3 class="card-title mb-0 fw-bolder text-muted" id="total-impactados">N/A</h3>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Tabla de Voluntarios Registrados -->
-        <div class="card border-0 shadow-sm rounded-3 mt-4">
-            <div class="card-body p-4">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h5 class="card-title fw-bold mb-0">
-                        <i class="bi bi-person-lines-fill me-2 text-danger"></i>Voluntarios Registrados (Datos Reales)
-                    </h5>
-                    <a href="voluntarios.html" class="btn btn-danger btn-sm">
-                        <i class="bi bi-plus-lg me-1"></i>Gestionar / Registrar
-                    </a>
-                </div>
-                
-                <div class="table-responsive">
-                    <table class="table table-hover align-middle">
-                        <thead class="table-light">
-                            <tr>
-                                <th>Cédula</th>
-                                <th>Nombre Completo</th>
-                                <th>Nombre Clown</th>
-                                <th>Teléfono</th>
-                                <th>Estatus Operativo</th>
-                            </tr>
-                        </thead>
-                        <tbody id="tabla-voluntarios-recientes">
-                            <!-- Los datos reales cargados desde FastAPI se insertarán aquí dinámicamente -->
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-    </div>
-
     <!-- Modal de Iniciar Sesión -->
     <div class="modal fade" id="modalLogin" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
@@ -215,7 +126,6 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <!-- Scripts JS -->
     <script>
-        const API_URL = "http://127.0.0.1:8000/api/voluntarios";
         const AUTH_API = "http://127.0.0.1:8000/api/auth";
 
         function prepararLogin(rol) {
@@ -226,78 +136,13 @@
             document.getElementById("login-mensaje").textContent = "";
         }
 
-        async function cargarVoluntariosReales() {
-            try {
-                const token = localStorage.getItem("token");
-                const headers = token ? { Authorization: `Bearer ${token}` } : {};
-                const response = await fetch(API_URL, { headers });
-                if (response.status === 401 || response.status === 403) {
-                    throw new Error("Inicia sesión con una cuenta coordinadora para consultar los voluntarios.");
-                }
-                if (!response.ok) throw new Error("No se pudo consultar la API backend.");
-
-                const voluntarios = await response.json();
-                
-                // Actualizar contador
-                const totalEl = document.getElementById("total-voluntarios");
-                if (totalEl) totalEl.innerText = voluntarios.length;
-
-                const tbody = document.getElementById("tabla-voluntarios-recientes");
-                if (!tbody) return;
-                
-                tbody.innerHTML = ""; // Limpiar tabla
-
-                if (voluntarios.length === 0) {
-                    tbody.innerHTML = `
-                        <tr>
-                            <td colspan="5" class="text-center text-muted py-4">
-                                <i class="bi bi-inbox fs-2 d-block mb-2"></i>
-                                No hay voluntarios registrados aún.
-                            </td>
-                        </tr>`;
-                    return;
-                }
-
-                // Renderizar registros con los campos actualizados
-                voluntarios.forEach(vol => {
-                    const estaActivo = vol.activo !== undefined ? vol.activo : vol.estatus_operativo;
-                    const estatusBadge = estaActivo 
-                        ? '<span class="badge bg-success">Activo</span>' 
-                        : '<span class="badge bg-secondary">Inactivo</span>';
-
-                    const clown = vol.stage_name || vol.nombre_clown || "";
-                    const nombreClownTexto = (clown && clown.trim() !== "" && clown !== "string") 
-                        ? clown 
-                        : "Sin asignar";
-
-                    const fila = `
-                        <tr>
-                            <td class="fw-bold">${vol.cedula}</td>
-                            <td>${vol.nombre || vol.nombres} ${vol.apellido || vol.apellidos}</td>
-                            <td><span class="badge bg-danger bg-opacity-10 text-danger fw-bold">${nombreClownTexto}</span></td>
-                            <td>${vol.telefono}</td>
-                            <td>${estatusBadge}</td>
-                        </tr>`;
-                    tbody.innerHTML += fila;
-                });
-
-            } catch (error) {
-                console.error("Error cargando los voluntarios:", error);
-                const tbody = document.getElementById("tabla-voluntarios-recientes");
-                if (tbody) {
-                    tbody.innerHTML = `
-                        <tr>
-                            <td colspan="5" class="text-center text-danger py-4">
-                                <i class="bi bi-exclamation-triangle fs-2 d-block mb-2"></i>
-                                ${error.message}
-                            </td>
-                        </tr>`;
-                }
-            }
-        }
-
         document.addEventListener("DOMContentLoaded", () => {
-            cargarVoluntariosReales();
+            const queryParams = new URLSearchParams(window.location.search);
+            if (queryParams.get("action") === "login") {
+                const loginModal = bootstrap.Modal.getOrCreateInstance(document.getElementById("modalLogin"));
+                loginModal.show();
+                window.history.replaceState({}, document.title, window.location.pathname);
+            }
 
             document.getElementById("form-login").addEventListener("submit", async (event) => {
                 event.preventDefault();

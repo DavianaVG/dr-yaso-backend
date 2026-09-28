@@ -100,6 +100,17 @@ class ResetPasswordSchema(BaseModel):
     token: str
     new_password: str
 
+    @field_validator("new_password")
+    @classmethod
+    def validate_password_complexity(cls, value: str) -> str:
+        if len(value) < 8:
+            raise ValueError("La contraseña debe tener al menos 8 caracteres.")
+        if not re.search(r"\d", value):
+            raise ValueError("La contraseña debe contener al menos un número.")
+        if not re.search(r"[!@#$%^&*()_+\-=\[\]{};':\"\\|,.<>/?]", value):
+            raise ValueError("La contraseña debe contener al menos un carácter especial.")
+        return value
+
 
 class UserCreateSchema(BaseModel):
     email: EmailStr
