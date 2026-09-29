@@ -1,216 +1,447 @@
 const API_URL = "http://127.0.0.1:8000/api/voluntarios";
-
-// Variable global para controlar si estamos creando o editando un registro
+const INSTITUCIONES_URL = "http://127.0.0.1:8000/api/instituciones/";
 let voluntarioEditandoId = null;
+let voluntariosCargados = [];
+let institucionesCargadas = [];
 
 document.addEventListener("DOMContentLoaded", () => {
-    cargarVoluntarios();
+    document.getElementById("form-voluntario").addEventListener("submit", registrarVoluntario);
+    document.getElementById("buscar-voluntario").addEventListener("input", renderizarVoluntarios);
+    document.addEventListener("dr-yaso-language-change", () => {
+        cargarVoluntarios();
+        cargarInstituciones();
+        document.getElementById("error-institucion").hidden = true;
+    });
+    const inputCedula = document.getElementById("input-cedula");
+    inputCedula.addEventListener("focus", () => {
+        if (!inputCedula.value) {
+            inputCedula.value = "V-";
+            inputCedula.setSelectionRange(2, 2);
+        }
+    });
+    inputCedula.addEventListener("input", () => {
+        const value = inputCedula.value.toUpperCase();
+        let formattedValue = value;
+        if (/^\d/.test(value)) {
+            formattedValue = `V-${value}`;
+        } else if (/^V\d/.test(value)) {
+            formattedValue = `V-${value.slice(1)}`;
+        }
 
-    const formulario = document.getElementById("form-voluntario");
-    if (formulario) {
-        formulario.addEventListener("submit", guardarVoluntario);
-    }
+        if (formattedValue !== inputCedula.value) {
+            const cursor = inputCedula.selectionStart;
+            inputCedula.value = formattedValue;
+            if (cursor !== null) {
+                const addedPrefixLength = formattedValue.length - value.length;
+                inputCedula.setSelectionRange(cursor + addedPrefixLength, cursor + addedPrefixLength);
+            }
+        }
+    });
+    document.getElementById("btn-recargar").addEventListener("click", cargarVoluntarios);
+    document.getElementById("cerrar-credenciales").addEventListener("click", () => {
+        document.getElementById("resultado-registro").hidden = true;
+    });
+    document.getElementById("cerrar-actualizacion").addEventListener("click", () => {
+        document.getElementById("resultado-actualizacion").hidden = true;
+    });
+    document.querySelector('[data-bs-target="#modal-voluntario"]').addEventListener("click", prepararRegistroVoluntario);
+    document.getElementById("form-institucion").addEventListener("submit", registrarInstitucion);
+    cargarVoluntarios();
+    cargarInstituciones();
 });
 
-// -----------------------------------------------------------------------------
-// 1. READ (Obtener y listar voluntarios en la tabla)
-// -----------------------------------------------------------------------------
-async function cargarVoluntarios() {
+function obtenerHeadersAutorizacion(headers = {}) {
+    const token = localStorage.getItem("token");
+    const rol = localStorage.getItem("role");
+
+    if (!token || rol !== "coordinador_general") {
+        throw new Error(t("volunteers.cgRequired"));
+    }
+
+    return { ...headers, Authorization: `Bearer ${token}` };
+}
+
+async function obtenerDetalleError(response) {
+    let data = {};
     try {
-        const response = await fetch(API_URL);
-        if (!response.ok) throw new Error("Error al consultar el servidor");
+        data = await response.json();
+    } catch {
+        // La API puede responder con un cuerpo vacío.
+    }
+
+    if (Array.isArray(data.detail)) {
+        return data.detail.map((error) => traducirErrorBackend(error.msg)).join(" ");
+    }
+    if (typeof data.detail === "string") {
+        return traducirErrorBackend(data.detail);
+    }
+    if (response.status === 401) {
+        return t("volunteers.sessionExpired");
+    }
+    if (response.status === 403) {
+        return t("volunteers.forbidden");
+    }
+    return t("common.errorHttp", { status: response.status });
+}
+
+function traducirErrorBackend(mensaje) {
+    const errores = [
+        [/Ya existe (otro )?voluntario con esa cédula, correo o teléfono/i, "volunteers.duplicate"],
+        [/Ya existe un usuario con ese correo/i, "volunteers.accountDuplicate"],
+        [/Ya existe una institución con ese nombre/i, "institutions.duplicate"],
+        [/No se puede eliminar una institución asociada a jornadas/i, "institutions.inUse"],
+        [/Institución no encontrada/i, "institutions.notFound"],
+        [/La institución no existe o está inactiva/i, "institutions.inactive"],
+        [/Voluntario no encontrado/i, "volunteers.notFound"],
+        [/La cédula debe tener el formato/i, "volunteers.idValidation"],
+        [/El nombre y el apellido solo pueden contener/i, "volunteers.nameValidation"],
+        [/El teléfono debe tener el formato/i, "volunteers.phoneValidation"],
+        [/valid email address/i, "volunteers.emailValidation"],
+    ];
+    const match = errores.find(([pattern]) => pattern.test(mensaje));
+    return match ? t(match[1]) : mensaje;
+}
+
+function mostrarEstadoTabla(mensaje, tipo = "muted", permitirReintento = false) {
+    const tbody = document.getElementById("tabla-voluntarios");
+    const fila = document.createElement("tr");
+    const celda = document.createElement("td");
+    celda.colSpan = 7;
+    celda.className = `text-center text-${tipo} py-4`;
+    celda.textContent = mensaje;
+
+    if (permitirReintento) {
+        const boton = document.createElement("button");
+        boton.type = "button";
+        boton.className = "btn btn-sm btn-outline-danger ms-2";
+        boton.textContent = t("common.retry");
+        boton.addEventListener("click", cargarVoluntarios);
+        celda.append(" ", boton);
+    }
+
+    fila.appendChild(celda);
+    tbody.replaceChildren(fila);
+}
+
+function agregarCelda(fila, texto, className = "") {
+    const celda = document.createElement("td");
+    celda.textContent = texto;
+    if (className) celda.className = className;
+    fila.appendChild(celda);
+    return celda;
+}
+
+function normalizarTextoBusqueda(valor) {
+    return String(valor ?? "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLocaleLowerCase();
+}
+
+function renderizarVoluntarios() {
+    const query = normalizarTextoBusqueda(document.getElementById("buscar-voluntario").value.trim());
+    const voluntariosFiltrados = voluntariosCargados.filter((voluntario) => {
+        const campos = [
+            voluntario.cedula,
+            voluntario.nombre,
+            voluntario.apellido,
+            voluntario.stage_name,
+            voluntario.telefono,
+            voluntario.email,
+        ];
+        return campos.some((campo) => normalizarTextoBusqueda(campo).includes(query));
+    });
+
+    if (voluntariosFiltrados.length === 0) {
+        mostrarEstadoTabla(query ? t("volunteers.noSearchResults") : t("volunteers.empty"));
+        document.getElementById("total-voluntarios").textContent = query
+            ? t("volunteers.countFiltered", { shown: 0, total: voluntariosCargados.length })
+            : t("volunteers.count", { count: 0 });
+        return;
+    }
+
+    const filas = voluntariosFiltrados.map((voluntario) => {
+        const fila = document.createElement("tr");
+        agregarCelda(fila, voluntario.cedula || "", "fw-semibold");
+        agregarCelda(fila, [voluntario.nombre, voluntario.apellido].filter(Boolean).join(" "));
+        const clown = voluntario.stage_name?.trim();
+        agregarCelda(fila, clown && clown !== "string" ? clown : t("volunteers.unassigned"));
+        agregarCelda(fila, voluntario.telefono || "");
+        agregarCelda(fila, voluntario.email || "");
+
+        const celdaEstatus = document.createElement("td");
+        const badge = document.createElement("span");
+        const activo = Boolean(voluntario.activo);
+        badge.className = `badge ${activo ? "bg-success" : "bg-secondary"}`;
+        badge.textContent = activo ? t("volunteers.active") : t("volunteers.inactive");
+        celdaEstatus.appendChild(badge);
+        fila.appendChild(celdaEstatus);
+
+        const celdaAcciones = document.createElement("td");
+        celdaAcciones.className = "text-end";
+        const botonEditar = document.createElement("button");
+        botonEditar.type = "button";
+        botonEditar.className = "btn btn-sm btn-outline-secondary me-1";
+        botonEditar.title = t("volunteers.editTitle");
+        botonEditar.setAttribute("aria-label", t("volunteers.editLabel", { name: `${voluntario.nombre} ${voluntario.apellido}` }));
+        botonEditar.innerHTML = '<i class="bi bi-pencil" aria-hidden="true"></i>';
+        botonEditar.addEventListener("click", () => prepararEdicion(voluntario));
+        celdaAcciones.appendChild(botonEditar);
+
+        const botonEliminar = document.createElement("button");
+        botonEliminar.type = "button";
+        botonEliminar.className = "btn btn-sm btn-outline-danger";
+        botonEliminar.title = t("volunteers.deleteTitle");
+        botonEliminar.setAttribute("aria-label", t("volunteers.deleteLabel", { name: `${voluntario.nombre} ${voluntario.apellido}` }));
+        botonEliminar.innerHTML = '<i class="bi bi-trash" aria-hidden="true"></i>';
+        botonEliminar.addEventListener("click", () => eliminarVoluntario(voluntario.id, `${voluntario.nombre} ${voluntario.apellido}`));
+        celdaAcciones.appendChild(botonEliminar);
+        fila.appendChild(celdaAcciones);
+        return fila;
+    });
+
+    document.getElementById("tabla-voluntarios").replaceChildren(...filas);
+    document.getElementById("total-voluntarios").textContent = query
+        ? t("volunteers.countFiltered", { shown: voluntariosFiltrados.length, total: voluntariosCargados.length })
+        : voluntariosCargados.length === 1
+            ? t("volunteers.countOne")
+            : t("volunteers.count", { count: voluntariosCargados.length });
+}
+
+async function cargarVoluntarios() {
+    const total = document.getElementById("total-voluntarios");
+    total.textContent = "";
+    mostrarEstadoTabla(t("volunteers.loading"));
+
+    try {
+        const response = await fetch(API_URL, {
+            headers: obtenerHeadersAutorizacion(),
+        });
+        if (!response.ok) {
+            throw new Error(await obtenerDetalleError(response));
+        }
 
         const voluntarios = await response.json();
-
-        const tbody = document.getElementById("tabla-voluntarios");
-        if (!tbody) return;
-
-        tbody.innerHTML = "";
-
-        if (voluntarios.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">No hay voluntarios registrados. Completa el formulario para agregar uno.</td></tr>';
-            return;
-        }
-
-        voluntarios.forEach((vol) => {
-            const estaActivo = vol.activo !== undefined ? vol.activo : vol.estatus_operativo;
-            const estatusBadge = estaActivo 
-                ? '<span class="badge bg-success">Activo</span>' 
-                : '<span class="badge bg-secondary">Inactivo</span>';
-
-            const clown = vol.stage_name || vol.nombre_clown || "";
-            const nombreClownTexto = (clown && clown.trim() !== "" && clown !== "string") 
-                ? clown 
-                : "Sin asignar";
-
-            const primerNombre = vol.nombre || vol.nombres || "";
-            const primerApellido = vol.apellido || vol.apellidos || "";
-
-            const btnEditar = `<button class="btn btn-sm btn-outline-warning me-1" onclick="prepararEdicion(${vol.id})"><i class="bi bi-pencil"></i></button>`;
-            const btnEliminar = `<button class="btn btn-sm btn-outline-danger" onclick="eliminarVoluntario(${vol.id})"><i class="bi bi-trash"></i></button>`;
-
-            const fila = `<tr>
-                <td class="fw-bold">${vol.cedula}</td>
-                <td>${primerNombre} ${primerApellido}</td>
-                <td><span class="badge bg-danger bg-opacity-10 text-danger">${nombreClownTexto}</span></td>
-                <td>${vol.telefono}</td>
-                <td>${vol.email}</td>
-                <td>${estatusBadge}</td>
-                <td class="text-end">${btnEditar}${btnEliminar}</td>
-            </tr>`;
-
-            tbody.innerHTML += fila;
+        voluntariosCargados = [...voluntarios].sort((a, b) => {
+            const cedulaA = Number(String(a.cedula || "").replace(/\D/g, ""));
+            const cedulaB = Number(String(b.cedula || "").replace(/\D/g, ""));
+            return cedulaA - cedulaB;
         });
-
+        renderizarVoluntarios();
     } catch (error) {
-        console.error("Error al cargar lista de voluntarios:", error);
+        console.error("Error al cargar voluntarios:", error);
+        mostrarEstadoTabla(error.message || t("volunteers.loadError"), "danger", true);
     }
 }
 
-// -----------------------------------------------------------------------------
-// 2. CREATE / UPDATE (Guardar o Modificar voluntario con validaciones)
-// -----------------------------------------------------------------------------
-async function guardarVoluntario(event) {
-    event.preventDefault();
+function mostrarEstadoInstituciones(mensaje, tipo = "muted") {
+    const fila = document.createElement("tr");
+    const celda = document.createElement("td");
+    celda.colSpan = 3;
+    celda.className = `text-center text-${tipo} py-3`;
+    celda.textContent = mensaje;
+    fila.appendChild(celda);
+    document.getElementById("tabla-instituciones").replaceChildren(fila);
+}
 
-    const cedula = document.getElementById("input-cedula").value.trim();
-    const nombre = document.getElementById("input-nombre").value.trim();
-    const apellido = document.getElementById("input-apellido").value.trim();
-    const telefonoInput = document.getElementById("input-telefono");
-    const telefono = telefonoInput ? telefonoInput.value.trim() : "";
-    const email = document.getElementById("input-email").value.trim();
-    
-    // Nombre artístico OPCIONAL
-    const stageNameInput = document.getElementById("input-stage-name");
-    const stage_name = (stageNameInput && stageNameInput.value.trim() !== "") 
-        ? stageNameInput.value.trim() 
-        : null;
-
-    const inputActivo = document.getElementById("input-activo");
-    const activo = inputActivo ? inputActivo.checked : true;
-
-    if (!telefono) {
-        alert("El número de teléfono es obligatorio.");
+function renderizarInstituciones() {
+    if (institucionesCargadas.length === 0) {
+        mostrarEstadoInstituciones(t("institutions.empty"));
         return;
     }
 
-    if (!cedula || !nombre || !apellido || !email) {
-        alert("Por favor completa todos los campos obligatorios.");
-        return;
-    }
+    const filas = institucionesCargadas.map((institucion) => {
+        const fila = document.createElement("tr");
+        agregarCelda(fila, institucion.nombre_lugar, "fw-semibold");
+        agregarCelda(fila, institucion.direccion || t("institutions.noAddress"));
+        const acciones = document.createElement("td");
+        acciones.className = "text-end";
+        const botonEliminar = document.createElement("button");
+        botonEliminar.type = "button";
+        botonEliminar.className = "btn btn-sm btn-outline-danger";
+        botonEliminar.title = t("institutions.deleteTitle");
+        botonEliminar.setAttribute("aria-label", t("institutions.deleteLabel", { name: institucion.nombre_lugar }));
+        botonEliminar.innerHTML = '<i class="bi bi-trash" aria-hidden="true"></i>';
+        botonEliminar.addEventListener("click", () => eliminarInstitucion(institucion.id, institucion.nombre_lugar));
+        acciones.appendChild(botonEliminar);
+        fila.appendChild(acciones);
+        return fila;
+    });
 
-    const datosVoluntario = {
-        cedula: cedula,
-        nombre: nombre,
-        apellido: apellido,
-        stage_name: stage_name,
-        telefono: telefono,
-        email: email,
-        activo: activo
-    };
+    document.getElementById("tabla-instituciones").replaceChildren(...filas);
+}
+
+async function cargarInstituciones() {
+    mostrarEstadoInstituciones(t("institutions.loading"));
 
     try {
-        let response;
-
-        if (voluntarioEditandoId) {
-            response = await fetch(`${API_URL}/${voluntarioEditandoId}`, {
-                method: "PUT",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(datosVoluntario)
-            });
-        } else {
-            response = await fetch(API_URL, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(datosVoluntario)
-            });
-        }
-
+        const response = await fetch(INSTITUCIONES_URL, {
+            headers: obtenerHeadersAutorizacion(),
+        });
         if (!response.ok) {
-            const errorData = await response.json();
-            throw new Error(errorData.detail || "Error al procesar la solicitud");
+            throw new Error(await obtenerDetalleError(response));
         }
 
-        alert(voluntarioEditandoId ? "Voluntario actualizado con éxito" : "Voluntario registrado con éxito");
-        
-        limpiarFormulario();
-        cargarVoluntarios();
-
+        institucionesCargadas = await response.json();
+        renderizarInstituciones();
     } catch (error) {
-        console.error("Error al guardar:", error);
-        alert("Ocurrió un error: " + error.message);
+        console.error("Error al cargar instituciones:", error);
+        mostrarEstadoInstituciones(error.message || t("institutions.loadError"), "danger");
     }
 }
 
-// -----------------------------------------------------------------------------
-// 3. PREPARAR EDICIÓN (Cargar datos del registro en los inputs)
-// -----------------------------------------------------------------------------
-async function prepararEdicion(id) {
+async function registrarInstitucion(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const button = document.getElementById("btn-guardar-institucion");
+    const error = document.getElementById("error-institucion");
+    error.hidden = true;
+    button.disabled = true;
+
     try {
-        const response = await fetch(`${API_URL}/${id}`);
-        if (!response.ok) throw new Error("No se pudo obtener el registro");
-
-        const vol = await response.json();
-
-        document.getElementById("input-cedula").value = vol.cedula;
-        document.getElementById("input-nombre").value = vol.nombre || vol.nombres || "";
-        document.getElementById("input-apellido").value = vol.apellido || vol.apellidos || "";
-        document.getElementById("input-email").value = vol.email;
-        
-        if (document.getElementById("input-telefono")) {
-            document.getElementById("input-telefono").value = vol.telefono;
+        const response = await fetch(INSTITUCIONES_URL, {
+            method: "POST",
+            headers: obtenerHeadersAutorizacion({ "Content-Type": "application/json" }),
+            body: JSON.stringify({
+                nombre_lugar: document.getElementById("institucion-nombre").value.trim(),
+                direccion: document.getElementById("institucion-direccion").value.trim() || null,
+            }),
+        });
+        if (!response.ok) {
+            throw new Error(await obtenerDetalleError(response));
         }
 
-        if (document.getElementById("input-stage-name")) {
-            const clown = vol.stage_name || vol.nombre_clown || "";
-            document.getElementById("input-stage-name").value = (clown && clown !== "Sin asignar") ? clown : "";
-        }
-
-        if (document.getElementById("input-activo")) {
-            const estaActivo = vol.activo !== undefined ? vol.activo : vol.estatus_operativo;
-            document.getElementById("input-activo").checked = Boolean(estaActivo);
-        }
-
-        voluntarioEditandoId = id;
-
-        const btnSubmit = document.getElementById("btn-guardar");
-        if (btnSubmit) btnSubmit.innerText = "Actualizar Voluntario";
-
-    } catch (error) {
-        console.error("Error al cargar voluntario:", error);
+        form.reset();
+        await cargarInstituciones();
+    } catch (requestError) {
+        error.textContent = requestError.message || t("institutions.createError");
+        error.hidden = false;
+    } finally {
+        button.disabled = false;
     }
 }
 
-// -----------------------------------------------------------------------------
-// 4. DELETE (Eliminar voluntario por ID)
-// -----------------------------------------------------------------------------
-async function eliminarVoluntario(id) {
-    if (!confirm("¿Estás seguro de que deseas eliminar este voluntario?")) return;
+async function eliminarInstitucion(id, nombre) {
+    if (!window.confirm(t("institutions.deleteConfirm", { name: nombre }))) return;
+
+    try {
+        const response = await fetch(`${INSTITUCIONES_URL}${id}`, {
+            method: "DELETE",
+            headers: obtenerHeadersAutorizacion(),
+        });
+        if (!response.ok) {
+            throw new Error(await obtenerDetalleError(response));
+        }
+        await cargarInstituciones();
+    } catch (error) {
+        window.alert(error.message || t("institutions.deleteError"));
+    }
+}
+
+async function eliminarVoluntario(id, nombre) {
+    const confirmado = window.confirm(
+        t("volunteers.deleteConfirm", { name: nombre }),
+    );
+    if (!confirmado) return;
 
     try {
         const response = await fetch(`${API_URL}/${id}`, {
-            method: "DELETE"
+            method: "DELETE",
+            headers: obtenerHeadersAutorizacion(),
         });
+        if (!response.ok) {
+            throw new Error(await obtenerDetalleError(response));
+        }
 
-        if (!response.ok) throw new Error("Error al eliminar el registro");
-
-        alert("Voluntario eliminado correctamente");
-        cargarVoluntarios();
-
+        await cargarVoluntarios();
+        window.alert(t("volunteers.deleteSuccess"));
     } catch (error) {
-        console.error("Error al eliminar:", error);
-        alert("No se pudo eliminar el voluntario.");
+        window.alert(error.message || t("volunteers.deleteError"));
     }
 }
 
-// -----------------------------------------------------------------------------
-// AUXILIAR: Limpiar campos de texto del formulario
-// -----------------------------------------------------------------------------
-function limpiarFormulario() {
+function prepararRegistroVoluntario() {
     voluntarioEditandoId = null;
-    const formulario = document.getElementById("form-voluntario");
-    if (formulario) formulario.reset();
+    document.getElementById("form-voluntario").reset();
+    const inputCedula = document.getElementById("input-cedula");
+    inputCedula.value = "V-";
+    inputCedula.setSelectionRange(2, 2);
+    document.getElementById("titulo-modal-voluntario").innerHTML =
+        `<i class="bi bi-person-plus-fill me-2" aria-hidden="true"></i>${t("volunteers.registerTitle")}`;
+    document.getElementById("btn-guardar").innerHTML =
+        `<i class="bi bi-check2 me-1" aria-hidden="true"></i>${t("common.save")}`;
+    document.getElementById("error-formulario").hidden = true;
+}
 
-    const btnSubmit = document.getElementById("btn-guardar");
-    if (btnSubmit) btnSubmit.innerText = "Guardar Voluntario";
+function prepararEdicion(voluntario) {
+    voluntarioEditandoId = voluntario.id;
+    document.getElementById("input-cedula").value = voluntario.cedula || "";
+    document.getElementById("input-nombre").value = voluntario.nombre || "";
+    document.getElementById("input-apellido").value = voluntario.apellido || "";
+    document.getElementById("input-stage-name").value = voluntario.stage_name || "";
+    document.getElementById("input-telefono").value = voluntario.telefono || "";
+    document.getElementById("input-email").value = voluntario.email || "";
+    document.getElementById("input-activo").checked = Boolean(voluntario.activo);
+    document.getElementById("error-formulario").hidden = true;
+    document.getElementById("titulo-modal-voluntario").innerHTML =
+        `<i class="bi bi-pencil me-2" aria-hidden="true"></i>${t("volunteers.editFormTitle")}`;
+    document.getElementById("btn-guardar").innerHTML =
+        `<i class="bi bi-check2 me-1" aria-hidden="true"></i>${t("common.update")}`;
+    bootstrap.Modal.getOrCreateInstance(document.getElementById("modal-voluntario")).show();
+}
+
+async function registrarVoluntario(event) {
+    event.preventDefault();
+
+    const formulario = event.currentTarget;
+    const boton = document.getElementById("btn-guardar");
+    const errorFormulario = document.getElementById("error-formulario");
+    const esEdicion = voluntarioEditandoId !== null;
+    const datosVoluntario = {
+        cedula: document.getElementById("input-cedula").value.trim(),
+        nombre: document.getElementById("input-nombre").value.trim(),
+        apellido: document.getElementById("input-apellido").value.trim(),
+        stage_name: document.getElementById("input-stage-name").value.trim() || null,
+        telefono: document.getElementById("input-telefono").value.trim(),
+        email: document.getElementById("input-email").value.trim(),
+        activo: document.getElementById("input-activo").checked,
+    };
+
+    errorFormulario.hidden = true;
+    boton.disabled = true;
+    boton.innerHTML = `<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>${esEdicion ? t("common.updating") : t("common.adding")}`;
+
+    try {
+        const url = esEdicion ? `${API_URL}/${voluntarioEditandoId}` : API_URL;
+        const response = await fetch(url, {
+            method: esEdicion ? "PUT" : "POST",
+            headers: obtenerHeadersAutorizacion({ "Content-Type": "application/json" }),
+            body: JSON.stringify(datosVoluntario),
+        });
+        if (!response.ok) {
+            throw new Error(await obtenerDetalleError(response));
+        }
+
+        if (esEdicion) {
+            await response.json();
+            voluntarioEditandoId = null;
+            document.getElementById("resultado-actualizacion").hidden = false;
+        } else {
+            const creado = await response.json();
+            document.getElementById("credencial-email").textContent = creado.email;
+            document.getElementById("credencial-password").textContent = creado.temp_password;
+            document.getElementById("resultado-registro").hidden = false;
+        }
+        formulario.reset();
+        bootstrap.Modal.getOrCreateInstance(document.getElementById("modal-voluntario")).hide();
+        await cargarVoluntarios();
+    } catch (error) {
+        errorFormulario.textContent = error.message || t("volunteers.createError");
+        errorFormulario.hidden = false;
+    } finally {
+        boton.disabled = false;
+        boton.innerHTML = voluntarioEditandoId === null
+            ? `<i class="bi bi-check2 me-1" aria-hidden="true"></i>${t("common.save")}`
+            : `<i class="bi bi-check2 me-1" aria-hidden="true"></i>${t("common.update")}`;
+    }
 }

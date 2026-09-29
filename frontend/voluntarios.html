@@ -3,114 +3,190 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dr. Yaso - Gestión de Voluntarios</title>
+    <title data-i18n="volunteers.pageTitle">Dr. Yaso - Gestión de voluntarios</title>
     <!-- Bootstrap 5 CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="css/site.css" rel="stylesheet">
 </head>
 <body class="bg-light">
-
-    <!-- Navbar -->
     <nav class="navbar navbar-expand-lg navbar-dark bg-danger mb-4">
         <div class="container">
-            <a class="navbar-brand fw-bold" href="index.html">
-                <i class="bi bi-heart-pulse-fill me-2"></i>Dr. Yaso - Los Teques
+            <a class="navbar-brand site-brand" href="index.html">
+                <img src="img/Logo_sin_fondo_dy-removebg-preview.png" alt="Logo de Doctor Yaso Internacional" data-i18n-alt="brand.logoAlt" class="site-brand-logo">
+                <span class="site-brand-location">- Los Teques</span>
             </a>
             <div class="navbar-nav ms-auto">
-                <a class="nav-link" href="index.html">Dashboard</a>
-                <a class="nav-link active" href="voluntarios.html">Voluntarios</a>
-                <a class="nav-link" href="#">Visitas</a>
+                <a class="nav-link" href="index.html" data-i18n="nav.home">Inicio</a>
+                <a class="nav-link active" href="voluntarios.html" aria-current="page" data-i18n="nav.volunteers">Voluntarios</a>
+                <a class="nav-link" href="#" data-i18n="nav.visits">Visitas</a>
+                <button class="btn btn-outline-light btn-sm ms-2" id="language-toggle" type="button" aria-label="English">English</button>
             </div>
         </div>
     </nav>
 
-    <!-- Contenido Principal -->
-    <div class="container">
-        <div class="row g-4">
-            
-            <!-- Columna Formulario -->
-            <div class="col-md-4">
-                <div class="card border-0 shadow-sm rounded-3">
-                    <div class="card-body p-4">
-                        <h5 class="card-title fw-bold mb-3">
-                            <i class="bi bi-person-plus-fill me-2 text-danger"></i>Registro de Voluntario
-                        </h5>
-                        <form id="form-voluntario">
-                            <div class="mb-3">
-                                <label for="input-cedula" class="form-label text-muted small fw-bold">Cédula</label>
-                                <input type="text" class="form-control" id="input-cedula" placeholder="Ej: V-12345678" required>
-                            </div>
-                            <div class="mb-3">
-                                <label for="input-nombre" class="form-label text-muted small fw-bold">Nombre</label>
+    <main class="container pb-5">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+            <div>
+                <h1 class="h3 fw-bold mb-1" data-i18n="volunteers.title">Voluntarios</h1>
+                <p class="text-muted mb-0" data-i18n="volunteers.subtitle">Directorio operativo de la sede</p>
+            </div>
+            <div class="d-flex gap-2">
+                <button class="btn btn-outline-secondary" id="btn-recargar" type="button" aria-label="Actualizar listado" data-i18n-aria-label="volunteers.refresh">
+                    <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                </button>
+                <button class="btn btn-danger" type="button" data-bs-toggle="modal" data-bs-target="#modal-voluntario">
+                    <i class="bi bi-person-plus-fill me-1" aria-hidden="true"></i><span data-i18n="volunteers.register">Registrar</span>
+                </button>
+            </div>
+        </div>
+
+        <div id="resultado-registro" class="alert alert-success alert-dismissible fade show" role="status" hidden>
+            <h2 class="h6 alert-heading"><i class="bi bi-building me-2" aria-hidden="true"></i><span data-i18n="volunteers.registeredTitle">Voluntario registrado</span></h2>
+            <p class="mb-1" data-i18n="volunteers.credentialsDescription">Entrega estas credenciales temporales al voluntario:</p>
+            <div><span data-i18n="volunteers.email">Correo:</span> <strong id="credencial-email"></strong></div>
+            <div><span data-i18n="volunteers.temporaryPassword">Contraseña temporal:</span> <code id="credencial-password"></code></div>
+            <button class="btn-close" id="cerrar-credenciales" type="button" aria-label="Cerrar" data-i18n-aria-label="common.close"></button>
+        </div>
+        <div id="resultado-actualizacion" class="alert alert-success alert-dismissible fade show" role="status" hidden>
+            <i class="bi bi-building me-2" aria-hidden="true"></i><span data-i18n="volunteers.updated">Los datos del voluntario se actualizaron correctamente.</span>
+            <button class="btn-close" id="cerrar-actualizacion" type="button" aria-label="Cerrar" data-i18n-aria-label="common.close"></button>
+        </div>
+
+        <section class="card border-0 shadow-sm mb-4" aria-labelledby="titulo-catalogo">
+            <div class="card-body">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <h2 class="h5 fw-bold mb-0" id="titulo-catalogo">
+                        <i class="bi bi-building me-2 text-danger" aria-hidden="true"></i><span data-i18n="institutions.title">Catálogo de instituciones</span>
+                    </h2>
+                </div>
+                <form id="form-institucion" class="row g-2 align-items-end mb-4">
+                    <div class="col-md-5">
+                        <label for="institucion-nombre" class="form-label" data-i18n="institutions.name">Nombre del lugar</label>
+                        <input id="institucion-nombre" class="form-control" maxlength="200" required>
+                    </div>
+                    <div class="col-md-5">
+                        <label for="institucion-direccion" class="form-label"><span data-i18n="institutions.address">Dirección</span> <span class="text-muted" data-i18n="institutions.optional">(opcional)</span></label>
+                        <input id="institucion-direccion" class="form-control" maxlength="300">
+                    </div>
+                    <div class="col-md-2 d-grid">
+                        <button id="btn-guardar-institucion" class="btn btn-danger" type="submit">
+                            <i class="bi bi-plus-lg me-1" aria-hidden="true"></i><span data-i18n="institutions.add">Agregar</span>
+                        </button>
+                    </div>
+                    <div class="col-12">
+                        <div id="error-institucion" class="small text-danger" role="alert" hidden></div>
+                    </div>
+                </form>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th scope="col" data-i18n="institutions.columnName">Institución</th>
+                                <th scope="col" data-i18n="institutions.address">Dirección</th>
+                                <th scope="col" class="text-end" data-i18n="volunteers.actions">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabla-instituciones" aria-live="polite">
+                            <tr><td colspan="3" class="text-center text-muted py-3" data-i18n="institutions.loading">Cargando instituciones...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section class="card border-0 shadow-sm" aria-labelledby="titulo-listado">
+            <div class="card-body p-0">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 px-3 px-md-4 py-3 border-bottom">
+                    <h2 class="h5 fw-bold mb-0" id="titulo-listado">
+                        <i class="bi bi-people-fill me-2 text-danger" aria-hidden="true"></i><span data-i18n="volunteers.listTitle">Listado de voluntarios</span>
+                    </h2>
+                    <div class="d-flex flex-wrap align-items-center gap-3 ms-auto">
+                        <div class="input-group" style="width: min(100%, 320px);">
+                            <span class="input-group-text bg-white" aria-hidden="true"><i class="bi bi-search"></i></span>
+                            <input type="search" class="form-control" id="buscar-voluntario" placeholder="Buscar voluntario" aria-label="Buscar por cédula, nombre, teléfono o correo" data-i18n-placeholder="volunteers.searchPlaceholder" data-i18n-aria-label="volunteers.searchLabel" autocomplete="off">
+                        </div>
+                        <span class="small text-muted" id="total-voluntarios" aria-live="polite"></span>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th scope="col" data-i18n="volunteers.id">Cédula</th>
+                                <th scope="col" data-i18n="volunteers.fullName">Nombre completo</th>
+                                <th scope="col" data-i18n="volunteers.stageName">Nombre clown</th>
+                                <th scope="col" data-i18n="volunteers.phone">Teléfono</th>
+                                <th scope="col" data-i18n="volunteers.emailLabel">Correo electrónico</th>
+                                <th scope="col" data-i18n="volunteers.status">Estatus operativo</th>
+                                <th scope="col" class="text-end" data-i18n="volunteers.actions">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabla-voluntarios" aria-live="polite">
+                            <tr><td colspan="7" class="text-center text-muted py-4" data-i18n="volunteers.loading">Cargando voluntarios...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <div class="modal fade" id="modal-voluntario" tabindex="-1" aria-labelledby="titulo-modal-voluntario" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <form id="form-voluntario">
+                    <div class="modal-header bg-danger text-white">
+                        <h2 class="modal-title h5 fw-bold" id="titulo-modal-voluntario">
+                            <i class="bi bi-person-plus-fill me-2" aria-hidden="true"></i><span data-i18n="volunteers.registerTitle">Registrar voluntario</span>
+                        </h2>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar" data-i18n-aria-label="common.close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div id="error-formulario" class="alert alert-danger py-2" role="alert" hidden></div>
+                        <div class="mb-3">
+                            <label for="input-cedula" class="form-label" data-i18n="volunteers.idLabel">Cédula</label>
+                            <input type="text" class="form-control" id="input-cedula" placeholder="V-12345678" data-i18n-placeholder="volunteers.idPlaceholder" pattern="V-[0-9]{6,8}" maxlength="10" title="Usa el formato V-12345678." data-i18n-title="volunteers.idTitle" autocapitalize="characters" required>
+                        </div>
+                        <div class="row g-3">
+                            <div class="col-sm-6">
+                                <label for="input-nombre" class="form-label" data-i18n="volunteers.firstName">Nombre</label>
                                 <input type="text" class="form-control" id="input-nombre" required>
                             </div>
-                            <div class="mb-3">
-                                <label for="input-apellido" class="form-label text-muted small fw-bold">Apellido</label>
+                            <div class="col-sm-6">
+                                <label for="input-apellido" class="form-label" data-i18n="volunteers.lastName">Apellido</label>
                                 <input type="text" class="form-control" id="input-apellido" required>
                             </div>
-                            <div class="mb-3">
-                                <label for="input-stage-name" class="form-label text-muted small fw-bold">Nombre Clown (Opcional)</label>
-                                <input type="text" class="form-control" id="input-stage-name" placeholder="Ej: Dr. Sonrisa">
-                            </div>
-                            <div class="mb-3">
-                                <label for="input-telefono" class="form-label text-muted small fw-bold">Teléfono</label>
-                                <input type="text" class="form-control" id="input-telefono" required>
-                            </div>
-                            <div class="mb-3">
-                                <label for="input-email" class="form-label text-muted small fw-bold">Correo Electrónico</label>
-                                <input type="email" class="form-control" id="input-email" required>
-                            </div>
-                            <div class="form-check mb-3">
-                                <input class="form-check-input" type="checkbox" id="input-activo" checked>
-                                <label class="form-check-label text-muted small fw-bold" for="input-activo">
-                                    Voluntario Activo
-                                </label>
-                            </div>
-
-                            <button type="submit" class="btn btn-danger w-100 fw-bold" id="btn-guardar">
-                                Guardar Voluntario
-                            </button>
-                            <button type="button" class="btn btn-link w-100 text-muted mt-2 btn-sm" onclick="limpiarFormulario()">
-                                Cancelar / Limpiar
-                            </button>
-                        </form>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Columna Tabla -->
-            <div class="col-md-8">
-                <div class="card border-0 shadow-sm rounded-3">
-                    <div class="card-body p-4">
-                        <h5 class="card-title fw-bold mb-3">
-                            <i class="bi bi-people-fill me-2 text-danger"></i>Listado de Voluntarios
-                        </h5>
-                        <div class="table-responsive">
-                            <table class="table table-hover align-middle">
-                                <thead class="table-light">
-                                    <tr>
-                                        <th>Cédula</th>
-                                        <th>Nombre Completo</th>
-                                        <th>Nombre Clown</th>
-                                        <th>Teléfono</th>
-                                        <th>Correo</th>
-                                        <th>Estatus</th>
-                                        <th class="text-end">Acciones</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="tabla-voluntarios">
-                                    <!-- Cargado por JS -->
-                                </tbody>
-                            </table>
+                        </div>
+                        <div class="mt-3 mb-3">
+                            <label for="input-stage-name" class="form-label"><span data-i18n="volunteers.stageName">Nombre clown</span> <span class="text-muted" data-i18n="institutions.optional">(opcional)</span></label>
+                            <input type="text" class="form-control" id="input-stage-name" placeholder="Ej: Dr. Sonrisa" data-i18n-placeholder="volunteers.stageNamePlaceholder">
+                        </div>
+                        <div class="mb-3">
+                            <label for="input-telefono" class="form-label" data-i18n="volunteers.phoneLabel">Teléfono</label>
+                            <input type="tel" class="form-control" id="input-telefono" placeholder="04241465052" data-i18n-placeholder="volunteers.phonePlaceholder" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="input-email" class="form-label" data-i18n="volunteers.emailLabel">Correo electrónico</label>
+                            <input type="email" class="form-control" id="input-email" required>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="input-activo" checked>
+                            <label class="form-check-label" for="input-activo" data-i18n="volunteers.activeCheckbox">Voluntario activo</label>
                         </div>
                     </div>
-                </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" data-i18n="common.cancel">Cancelar</button>
+                        <button type="submit" class="btn btn-danger" id="btn-guardar">
+                            <i class="bi bi-check2 me-1" aria-hidden="true"></i><span data-i18n="common.save">Registrar</span>
+                        </button>
+                    </div>
+                </form>
             </div>
-
         </div>
     </div>
 
-    <!-- Script enlazado externamente -->
-    <script src="voluntarios.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="js/i18n.js"></script>
+    <script src="js/voluntarios.js"></script>
 </body>
 </html>

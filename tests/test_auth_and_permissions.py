@@ -177,6 +177,35 @@ class AuthAndPermissionTests(unittest.TestCase):
         self.assertEqual(duplicate_volunteer.status_code, 400)
         self.assertIn("Ya existe un voluntario", duplicate_volunteer.json()["detail"])
 
+        updated_volunteer = self.client.put(
+            f"/api/voluntarios/{voluntario_id}",
+            headers={"Authorization": f"Bearer {token}"},
+            json={
+                "cedula": "V-98765432",
+                "nombre": "Luis Alberto",
+                "apellido": "Pérez",
+                "stage_name": "Lucho",
+                "email": "luis.actualizado@example.com",
+                "telefono": "04141234567",
+                "activo": True,
+            },
+        )
+        self.assertEqual(updated_volunteer.status_code, 200)
+        self.assertEqual(updated_volunteer.json()["email"], "luis.actualizado@example.com")
+        old_email_login = self.client.post(
+            "/api/auth/login",
+            data={"username": "luis@example.com", "password": volunteer_data["temp_password"]},
+        )
+        self.assertEqual(old_email_login.status_code, 401)
+        updated_email_login = self.client.post(
+            "/api/auth/login",
+            data={
+                "username": "luis.actualizado@example.com",
+                "password": volunteer_data["temp_password"],
+            },
+        )
+        self.assertEqual(updated_email_login.status_code, 200)
+
         attendance_response = self.client.post(
             f"/api/visits/{visit_id}/attendance",
             headers={"Authorization": f"Bearer {token}"},
@@ -221,6 +250,199 @@ class AuthAndPermissionTests(unittest.TestCase):
         self.assertEqual(close_response.status_code, 200)
         self.assertEqual(close_response.json()["status"], "completada")
         self.assertIn("Jornada finalizada", close_response.json()["closing_notes"])
+
+        delete_response = self.client.delete(
+            f"/api/voluntarios/{voluntario_id}",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        self.assertEqual(delete_response.status_code, 200)
+
+        db = database.SessionLocal()
+        try:
+            self.assertIsNone(
+                db.query(models.Voluntario).filter(
+                    models.Voluntario.id == voluntario_id
+                ).first()
+            )
+            self.assertIsNone(
+                db.query(models.User).filter(
+                    models.User.id == volunteer_data["user_id"]
+                ).first()
+            )
+            self.assertEqual(
+                db.query(models.Attendance).filter(
+                    models.Attendance.voluntario_id == voluntario_id
+                ).count(),
+                0,
+            )
+        finally:
+            db.close()
+
+    def test_only_coordinador_general_can_manage_institutions_and_jornadas(self):
+        cg_registration = self.client.post(
+            "/api/auth/register",
+            json={
+                "email": "catalog-admin@example.com",
+                "password": "Secret123",
+                "role": "coordinador_general",
+            },
+        )
+        self.assertEqual(cg_registration.status_code, 201)
+        cg_login = self.client.post(
+            "/api/auth/login",
+            data={"username": "catalog-admin@example.com", "password": "Secret123"},
+        )
+        cg_headers = {"Authorization": f"Bearer {cg_login.json()['access_token']}"}
+
+        volunteer_registration = self.client.post(
+            "/api/auth/register",
+            json={
+                "email": "regular-volunteer@example.com",
+                "password": "Secret123",
+                "role": "voluntario",
+            },
+        )
+        self.assertEqual(volunteer_registration.status_code, 201)
+        volunteer_login = self.client.post(
+            "/api/auth/login",
+            data={"username": "regular-volunteer@example.com", "password": "Secret123"},
+        )
+        volunteer_headers = {
+            "Authorization": f"Bearer {volunteer_login.json()['access_token']}"
+        }
+
+        institution_data = {
+            "nombre_lugar": "Hospital de Prueba",
+            "direccion": "Los Teques",
+        }
+        self.assertEqual(
+            self.client.post("/api/instituciones/", json=institution_data).status_code,
+            401,
+        )
+        self.assertEqual(
+            self.client.post(
+                "/api/instituciones/",
+                headers=volunteer_headers,
+                json=institution_data,
+            ).status_code,
+            403,
+        )
+        institution_response = self.client.post(
+            "/api/instituciones/", headers=cg_headers, json=institution_data
+        )
+        self.assertEqual(institution_response.status_code, 201)
+        institution_id = institution_response.json()["id"]
+        duplicate_response = self.client.post(
+            "/api/instituciones/",
+            headers=cg_headers,
+            json={**institution_data, "nombre_lugar": " hospital de prueba "},
+        )
+        self.assertEqual(duplicate_response.status_code, 409)
+        self.assertEqual(
+            self.client.get("/api/instituciones/", headers=cg_headers).status_code,
+            200,
+        )
+        self.assertEqual(
+            self.client.get("/api/instituciones/", headers=volunteer_headers).status_code,
+            403,
+        )
+
+        linked_volunteer_response = self.client.post(
+            "/api/voluntarios",
+            headers=cg_headers,
+            json={
+                "cedula": "V-76543210",
+                "nombre": "Clara",
+                "apellido": "Prueba",
+                "stage_name": "Risa",
+                "email": "linked-cv@example.com",
+                "telefono": "04125550001",
+                "activo": True,
+            },
+        )
+        self.assertEqual(linked_volunteer_response.status_code, 201)
+        cv_id = linked_volunteer_response.json()["id"]
+
+        jornada_data = {
+            "fecha_hora": "2026-10-10T09:00:00",
+            "lugar_id": institution_id,
+            "coordinador_visita_id": cv_id,
+            "instrucciones_convocatoria": "Llevar indumentaria completa.",
+        }
+        self.assertEqual(
+            self.client.post("/api/jornadas/", json=jornada_data).status_code,
+            401,
+        )
+        self.assertEqual(
+            self.client.post(
+                "/api/jornadas/", headers=volunteer_headers, json=jornada_data
+            ).status_code,
+            403,
+        )
+        jornada_response = self.client.post(
+            "/api/jornadas/", headers=cg_headers, json=jornada_data
+        )
+        self.assertEqual(jornada_response.status_code, 201)
+        self.assertEqual(jornada_response.json()["estado"], "programada")
+        self.assertEqual(jornada_response.json()["coordinador_visita_id"], cv_id)
+        self.assertEqual(
+            self.client.get("/api/jornadas/", headers=cg_headers).status_code,
+            200,
+        )
+        self.assertEqual(
+            self.client.get("/api/jornadas/", headers=volunteer_headers).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.delete(
+                f"/api/instituciones/{institution_id}", headers=cg_headers
+            ).status_code,
+            409,
+        )
+
+        unused_institution = self.client.post(
+            "/api/instituciones/",
+            headers=cg_headers,
+            json={"nombre_lugar": "Casa Hogar Libre"},
+        )
+        self.assertEqual(unused_institution.status_code, 201)
+        self.assertEqual(
+            self.client.delete(
+                f"/api/instituciones/{unused_institution.json()['id']}",
+                headers=cg_headers,
+            ).status_code,
+            200,
+        )
+
+    def test_volunteer_cedula_only_accepts_v_prefix(self):
+        self.client.post(
+            "/api/auth/register",
+            json={
+                "email": "cedula-admin@example.com",
+                "password": "Secret123",
+                "role": "coordinador_general",
+            },
+        )
+        login = self.client.post(
+            "/api/auth/login",
+            data={"username": "cedula-admin@example.com", "password": "Secret123"},
+        )
+        headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+        for prefix in ("E", "J"):
+            with self.subTest(prefix=prefix):
+                response = self.client.post(
+                    "/api/voluntarios",
+                    headers=headers,
+                    json={
+                        "cedula": f"{prefix}-12345678",
+                        "nombre": "Prueba",
+                        "apellido": "Prefijo",
+                        "email": f"{prefix.lower()}-prefijo@example.com",
+                        "telefono": "04125551111" if prefix == "E" else "04125552222",
+                        "activo": True,
+                    },
+                )
+                self.assertEqual(response.status_code, 422)
 
     def test_password_recovery_and_coordinator_management(self):
         register_response = self.client.post(

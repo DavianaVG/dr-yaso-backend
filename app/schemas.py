@@ -3,10 +3,10 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
-from app.models import AttendanceStatus, UserRole, VisitStatus
+from app.models import AttendanceStatus, EstadoJornada, UserRole, VisitStatus
 
 
-CEDULA_PATTERN = re.compile(r'^[VEJ]-\d{6,8}$', re.IGNORECASE)
+CEDULA_PATTERN = re.compile(r'^V-\d{6,8}$', re.IGNORECASE)
 NOMBRE_PATTERN = re.compile(r"^[^\W\d_]+(?:[ '-][^\W\d_]+)*$", re.UNICODE)
 TELEFONO_PATTERN = re.compile(r'^\+58\d{10}$')
 
@@ -25,7 +25,7 @@ class VoluntarioBase(BaseModel):
     def validar_cedula(cls, v: str) -> str:
         v = v.strip().upper()
         if not CEDULA_PATTERN.fullmatch(v):
-            raise ValueError('La cédula debe tener el formato V-12345678, E-12345678 o J-12345678.')
+            raise ValueError('La cédula debe tener el formato V-12345678.')
         return v
 
     @field_validator('nombre', 'apellido')
@@ -142,6 +142,51 @@ class UserResponseSchema(BaseModel):
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
+class InstitucionCreate(BaseModel):
+    nombre_lugar: str = Field(min_length=1, max_length=200)
+    direccion: str | None = Field(default=None, max_length=300)
+
+    @field_validator("nombre_lugar")
+    @classmethod
+    def normalizar_nombre_lugar(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("El nombre del lugar es obligatorio.")
+        return value
+
+    @field_validator("direccion")
+    @classmethod
+    def normalizar_direccion(cls, value: str | None) -> str | None:
+        return value.strip() or None if value is not None else None
+
+
+class InstitucionOut(BaseModel):
+    id: int
+    nombre_lugar: str
+    direccion: str | None = None
+    is_active: bool
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class JornadaCreate(BaseModel):
+    fecha_hora: datetime
+    lugar_id: int
+    coordinador_visita_id: int
+    instrucciones_convocatoria: str | None = None
+
+
+class JornadaOut(BaseModel):
+    id: int
+    fecha_hora: datetime
+    lugar_id: int
+    coordinador_visita_id: int
+    estado: EstadoJornada
+    instrucciones_convocatoria: str | None = None
+    comentarios_cg: str | None = None
+    personas_impactadas: int | None = None
+
+    model_config = ConfigDict(from_attributes=True)
 
 class AttendanceCreate(BaseModel):
     voluntario_id: int

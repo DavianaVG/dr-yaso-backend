@@ -1,0 +1,32 @@
+.site-brand {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    text-decoration: none;
+}
+
+.site-brand-logo {
+    width: auto;
+    height: 60px;
+    max-width: min(56vw, 360px);
+    object-fit: contain;
+}
+
+.site-brand-location {
+    color: #fff;
+    font-size: 1.2rem;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+    .site-brand-logo {
+        height: 44px;
+        max-width: 52vw;
+    }
+
+    .site-brand-location {
+        font-size: 0.95rem;
+    }
+}

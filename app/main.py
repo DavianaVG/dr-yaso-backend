@@ -2,13 +2,13 @@ from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query
 from fastapi import status
 from fastapi.security import OAuth2PasswordRequestForm
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import extract
+from sqlalchemy import extract, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 import secrets
 
 from app import database, dependencies, models, schemas
-from app.routers import auth, coordinadores, visits
+from app.routers import auth, coordinadores, instituciones, jornadas, visits
 from app.security import create_access_token, get_password_hash, verify_password
 
 # 1. Crear las tablas en la base de datos
@@ -140,10 +140,52 @@ def actualizar_voluntario(
     if not voluntario_db:
         raise HTTPException(status_code=404, detail="Voluntario no encontrado")
 
-    for clave, valor in datos.model_dump().items():
-        setattr(voluntario_db, clave, valor)
+    valores = datos.model_dump()
+    otro_voluntario = db.query(models.Voluntario).filter(
+        models.Voluntario.id != voluntario_id,
+        or_(
+            models.Voluntario.cedula == valores["cedula"],
+            models.Voluntario.email == str(valores["email"]),
+            models.Voluntario.telefono == valores["telefono"],
+        ),
+    ).first()
+    if otro_voluntario:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Ya existe otro voluntario con esa cédula, correo o teléfono.",
+        )
 
-    db.commit()
+    otro_usuario = db.query(models.User).filter(
+        models.User.email == str(valores["email"]),
+        models.User.id != (voluntario_db.user_id or -1),
+    ).first()
+    if otro_usuario:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Ya existe un usuario con ese correo electrónico.",
+        )
+
+    try:
+        for clave, valor in valores.items():
+            setattr(voluntario_db, clave, valor)
+
+        if voluntario_db.user_id is not None:
+            usuario = db.query(models.User).filter(
+                models.User.id == voluntario_db.user_id
+            ).first()
+            if usuario:
+                usuario.email = str(valores["email"])
+                usuario.nombre = valores["nombre"]
+                usuario.apellido = valores["apellido"]
+
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Ya existe un voluntario o usuario con esos datos.",
+        )
+
     db.refresh(voluntario_db)
     return voluntario_db
 
@@ -158,9 +200,23 @@ def eliminar_voluntario(
     if not voluntario_db:
         raise HTTPException(status_code=404, detail="Voluntario no encontrado")
 
-    db.delete(voluntario_db)
-    db.commit()
-    return {"mensaje": "Voluntario eliminado correctamente"}
+    user_id = voluntario_db.user_id
+    try:
+        db.query(models.Attendance).filter(
+            models.Attendance.voluntario_id == voluntario_id
+        ).delete(synchronize_session=False)
+        db.delete(voluntario_db)
+        db.flush()
+        if user_id is not None:
+            db.query(models.User).filter(models.User.id == user_id).delete(
+                synchronize_session=False
+            )
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+
+    return {"mensaje": "Voluntario y datos asociados eliminados correctamente"}
 
 
 @router.post(
@@ -224,4 +280,6 @@ def login(
 app.include_router(router)
 app.include_router(auth.router)
 app.include_router(coordinadores.router)
+app.include_router(instituciones.router)
+app.include_router(jornadas.router)
 app.include_router(visits.router)

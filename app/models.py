@@ -9,7 +9,6 @@ from app.database import Base
 
 class UserRole(str, enum.Enum):
     COORDINADOR_GENERAL = "coordinador_general"
-    COORDINADOR_VISITA = "coordinador_visita"
     VOLUNTARIO = "voluntario"
 
 
@@ -42,6 +41,39 @@ class Voluntario(Base):
     user = relationship("User", back_populates="voluntario")
     attendances = relationship("Attendance", back_populates="voluntario")
 
+    jornadas_coordinadas = relationship("Jornada", back_populates="coordinador_visita")
+
+class Institucion(Base):
+    __tablename__ = "instituciones"
+
+    id = Column(Integer, primary_key=True, index=True)
+    nombre_lugar = Column(String(200), unique=True, nullable=False)
+    direccion = Column(String(300), nullable=True)
+    is_active = Column(Boolean, default=True, nullable=False)
+    jornadas = relationship("Jornada", back_populates="institucion")
+
+
+class EstadoJornada(str, enum.Enum):
+    PROGRAMADA = "programada"
+    POSPUESTA = "pospuesta"
+    CANCELADA = "cancelada"
+    COMPLETADA = "completada"
+
+
+class Jornada(Base):
+    __tablename__ = "jornadas"
+
+    id = Column(Integer, primary_key=True, index=True)
+    fecha_hora = Column(DateTime, nullable=False)
+    lugar_id = Column(Integer, ForeignKey("instituciones.id", ondelete="RESTRICT"), nullable=False)
+    coordinador_visita_id = Column(Integer, ForeignKey("voluntarios.id"), nullable=False)
+    estado = Column(Enum(EstadoJornada), default=EstadoJornada.PROGRAMADA, nullable=False)
+    instrucciones_convocatoria = Column(Text, nullable=True)
+    comentarios_cg = Column(Text, nullable=True)
+    personas_impactadas = Column(Integer, nullable=True)
+
+    institucion = relationship("Institucion", back_populates="jornadas")
+    coordinador_visita = relationship("Voluntario", back_populates="jornadas_coordinadas")
 
 class VisitStatus(str, enum.Enum):
     PROGRAMMED = "programada"
