@@ -133,17 +133,45 @@
     <!-- Scripts JS -->
     <script>
         const AUTH_API = "http://127.0.0.1:8000/api/auth";
+        let loginMessageState = null;
+        let recoveryMessageState = null;
+
+        function renderLoginMessage() {
+            if (!loginMessageState) return;
+            const message = document.getElementById("login-mensaje");
+            message.className = loginMessageState.className;
+            const values = loginMessageState.messageKey
+                ? { message: t(loginMessageState.messageKey) }
+                : loginMessageState.values || {};
+            message.textContent = t(loginMessageState.key, values);
+        }
+
+        function renderRecoveryMessage() {
+            if (!recoveryMessageState) return;
+            const message = document.getElementById("recuperar-mensaje");
+            message.className = recoveryMessageState.className;
+            message.textContent = t(recoveryMessageState.key, recoveryMessageState.values || {});
+        }
 
         function prepararLogin(rol) {
             document.getElementById("login-rol-target").value = rol;
             const nombreRol = rol === "coordinador" ? t("login.coordinator") : t("login.volunteer");
             document.getElementById("titulo-login-texto").textContent = `${t("login.title")} (${nombreRol})`;
             const message = document.getElementById("login-mensaje");
+            loginMessageState = null;
             message.className = "small mb-3";
             message.textContent = "";
         }
 
         document.addEventListener("DOMContentLoaded", () => {
+            document.addEventListener("dr-yaso-language-change", () => {
+                const rol = document.getElementById("login-rol-target").value;
+                const nombreRol = rol === "coordinador" ? t("login.coordinator") : t("login.volunteer");
+                document.getElementById("titulo-login-texto").textContent = `${t("login.title")} (${nombreRol})`;
+                renderLoginMessage();
+                renderRecoveryMessage();
+            });
+
             const queryParams = new URLSearchParams(window.location.search);
             if (queryParams.get("action") === "login") {
                 const loginModal = bootstrap.Modal.getOrCreateInstance(document.getElementById("modalLogin"));
@@ -168,7 +196,16 @@
                         body: formData
                     });
                     const data = await response.json();
-                    if (!response.ok) throw new Error(response.status === 401 ? t("login.invalidCredentials") : data.detail || t("common.unknownError"));
+                    if (response.status === 401) {
+                        loginMessageState = {
+                            key: "login.genericError",
+                            messageKey: "login.invalidCredentials",
+                            className: "small mb-3 text-danger",
+                        };
+                        renderLoginMessage();
+                        return;
+                    }
+                    if (!response.ok) throw new Error(data.detail || t("common.unknownError"));
 
                     const rolSolicitado = document.getElementById("login-rol-target").value;
                     const rolesPorAcceso = {
@@ -178,10 +215,11 @@
                     if (data.role !== rolesPorAcceso[rolSolicitado]) {
                         localStorage.removeItem("token");
                         localStorage.removeItem("role");
-                        message.className = "alert alert-warning small mb-3";
-                        message.textContent = data.role === "voluntario"
-                            ? t("login.volunteerRoleMismatch")
-                            : t("login.coordinatorRoleMismatch");
+                        loginMessageState = {
+                            key: data.role === "voluntario" ? "login.volunteerRoleMismatch" : "login.coordinatorRoleMismatch",
+                            className: "alert alert-warning small mb-3",
+                        };
+                        renderLoginMessage();
                         return;
                     }
 
@@ -193,8 +231,12 @@
                         window.location.reload();
                     }
                 } catch (error) {
-                    message.className = "small mb-3 text-danger";
-                    message.textContent = t("login.genericError", { message: error.message });
+                    loginMessageState = {
+                        key: "login.genericError",
+                        values: { message: error.message },
+                        className: "small mb-3 text-danger",
+                    };
+                    renderLoginMessage();
                 } finally {
                     submitButton.disabled = false;
                 }
@@ -205,6 +247,7 @@
                 const submitButton = document.getElementById("btn-submit-recuperar");
                 const message = document.getElementById("recuperar-mensaje");
                 submitButton.disabled = true;
+                recoveryMessageState = null;
                 message.textContent = "";
 
                 try {
@@ -215,11 +258,18 @@
                     });
                     const data = await response.json();
                     if (!response.ok) throw new Error(data.detail || t("login.recoveryError"));
-                    message.className = "small mb-3 text-success";
-                    message.textContent = t("login.recoverySuccess");
+                    recoveryMessageState = {
+                        key: "login.recoverySuccess",
+                        className: "small mb-3 text-success",
+                    };
+                    renderRecoveryMessage();
                 } catch (error) {
-                    message.className = "small mb-3 text-danger";
-                    message.textContent = t("login.recoveryErrorWithMessage", { message: error.message });
+                    recoveryMessageState = {
+                        key: "login.recoveryErrorWithMessage",
+                        values: { message: error.message },
+                        className: "small mb-3 text-danger",
+                    };
+                    renderRecoveryMessage();
                 } finally {
                     submitButton.disabled = false;
                 }
