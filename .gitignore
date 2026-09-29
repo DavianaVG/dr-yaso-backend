@@ -14,3 +14,6 @@ __pycache__/
 # Configuraciones del sistema o editores
 .vscode/
 .DS_Store
+# Base de datos SQLite local
+app.db
+*.db
