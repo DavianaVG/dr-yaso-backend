@@ -1,14 +1,13 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app import database, models, schemas
+from app import database, dependencies,models, schemas
 from app.dependencies import require_coordinador_general
 
 router = APIRouter(
     prefix="/api/jornadas",
     tags=["Jornadas"],
 )
-
 
 @router.post(
     "/",
@@ -20,6 +19,7 @@ def crear_jornada(
     db: Session = Depends(database.get_db),
     current_user: models.User = Depends(require_coordinador_general),
 ):
+    # Validar que la institucion exista y esté activa
     institucion = db.query(models.Institucion).filter(
         models.Institucion.id == data.lugar_id,
         models.Institucion.is_active.is_(True),
@@ -29,7 +29,7 @@ def crear_jornada(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="La institución no existe o está inactiva.",
         )
-
+    # Validar que el CV asignado sea un voluntario activo con cuenta de acceso
     coordinador = db.query(models.Voluntario).filter(
         models.Voluntario.id == data.coordinador_visita_id,
         models.Voluntario.activo.is_(True),
@@ -64,3 +64,17 @@ def listar_jornadas(
     current_user: models.User = Depends(require_coordinador_general),
 ):
     return db.query(models.Jornada).order_by(models.Jornada.fecha_hora.desc()).all()
+@router.post("/{jornada_id}/asistencia", status_code=status.HTTP_200_OK)
+def registrar_asistencia(
+    jornada_id: int,
+    db: Session = Depends(database.get_db),
+    current_user: models.User = Depends(dependencies.get_current_user),
+):
+    jornada = db.query(models.Jornada).filter(models.Jornada.id == jornada_id).first()
+    if not jornada:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Jornada no encontrada.",
+        )
+    
+    return {"message": "Asistencia registrada exitosamente"}

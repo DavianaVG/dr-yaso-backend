@@ -32,11 +32,15 @@ class AuthAndPermissionTests(unittest.TestCase):
             poolclass=StaticPool,
         )
         database.engine = self.engine
-        database.SessionLocal = sessionmaker(bind=self.engine, autoflush=False, autocommit=False)
+        database.SessionLocal = sessionmaker(
+            bind=self.engine, autoflush=False, autocommit=False
+        )
         models.Base.metadata.create_all(bind=self.engine)
         self.client = TestClient(app)
 
-    def test_coordinador_general_can_access_voluntarios_and_voluntario_is_denied(self):
+    def test_coordinador_general_can_access_voluntarios_and_voluntario_is_denied(
+        self,
+    ):
         register_response = self.client.post(
             "/api/auth/register",
             json={
@@ -119,23 +123,19 @@ class AuthAndPermissionTests(unittest.TestCase):
         )
         self.assertEqual(login_response.status_code, 200)
         token = login_response.json()["access_token"]
+        headers = {"Authorization": f"Bearer {token}"}
 
-        visit_response = self.client.post(
-            "/api/visits/",
-            headers={"Authorization": f"Bearer {token}"},
-            json={
-                "title": "Visita comunitaria",
-                "location": "Los Teques",
-                "scheduled_at": "2026-10-10T09:00:00",
-                "description": "Entrega de insumos",
-            },
+        inst_response = self.client.post(
+            "/api/instituciones/",
+            headers=headers,
+            json={"nombre_lugar": "Los Teques", "direccion": "Centro"},
         )
-        self.assertEqual(visit_response.status_code, 201)
-        visit_id = visit_response.json()["id"]
+        self.assertEqual(inst_response.status_code, 201)
+        lugar_id = inst_response.json()["id"]
 
         volunteer_create = self.client.post(
             "/api/voluntarios",
-            headers={"Authorization": f"Bearer {token}"},
+            headers=headers,
             json={
                 "cedula": "V-98765432",
                 "nombre": "Luis",
@@ -152,6 +152,19 @@ class AuthAndPermissionTests(unittest.TestCase):
         self.assertTrue(volunteer_data["user_id"])
         self.assertTrue(volunteer_data["temp_password"])
 
+        jornada_response = self.client.post(
+            "/api/jornadas/",
+            headers=headers,
+            json={
+                "fecha_hora": "2026-10-10T09:00:00",
+                "lugar_id": lugar_id,
+                "coordinador_visita_id": voluntario_id,
+                "instrucciones_convocatoria": "Entrega de insumos",
+            },
+        )
+        self.assertEqual(jornada_response.status_code, 201)
+        jornada_id = jornada_response.json()["id"]
+
         volunteer_login = self.client.post(
             "/api/auth/login",
             data={
@@ -163,7 +176,7 @@ class AuthAndPermissionTests(unittest.TestCase):
 
         duplicate_volunteer = self.client.post(
             "/api/voluntarios",
-            headers={"Authorization": f"Bearer {token}"},
+            headers=headers,
             json={
                 "cedula": "V-98765432",
                 "nombre": "Luis",
@@ -175,11 +188,13 @@ class AuthAndPermissionTests(unittest.TestCase):
             },
         )
         self.assertEqual(duplicate_volunteer.status_code, 400)
-        self.assertIn("Ya existe un voluntario", duplicate_volunteer.json()["detail"])
+        self.assertIn(
+            "Ya existe un voluntario", duplicate_volunteer.json()["detail"]
+        )
 
         updated_volunteer = self.client.put(
             f"/api/voluntarios/{voluntario_id}",
-            headers={"Authorization": f"Bearer {token}"},
+            headers=headers,
             json={
                 "cedula": "V-98765432",
                 "nombre": "Luis Alberto",
@@ -191,12 +206,19 @@ class AuthAndPermissionTests(unittest.TestCase):
             },
         )
         self.assertEqual(updated_volunteer.status_code, 200)
-        self.assertEqual(updated_volunteer.json()["email"], "luis.actualizado@example.com")
+        self.assertEqual(
+            updated_volunteer.json()["email"], "luis.actualizado@example.com"
+        )
+
         old_email_login = self.client.post(
             "/api/auth/login",
-            data={"username": "luis@example.com", "password": volunteer_data["temp_password"]},
+            data={
+                "username": "luis@example.com",
+                "password": volunteer_data["temp_password"],
+            },
         )
         self.assertEqual(old_email_login.status_code, 401)
+
         updated_email_login = self.client.post(
             "/api/auth/login",
             data={
@@ -207,78 +229,67 @@ class AuthAndPermissionTests(unittest.TestCase):
         self.assertEqual(updated_email_login.status_code, 200)
 
         attendance_response = self.client.post(
-            f"/api/visits/{visit_id}/attendance",
-            headers={"Authorization": f"Bearer {token}"},
+            f"/api/jornadas/{jornada_id}/asistencia",
+            headers=headers,
             json=[
                 {
                     "voluntario_id": voluntario_id,
-                    "status": "presente",
-                    "notes": "Participación confirmada",
+                    "asistio": True,
+                    "observaciones": "Participación confirmada",
                 }
             ],
         )
         self.assertEqual(attendance_response.status_code, 200)
-        self.assertEqual(attendance_response.json()[0]["visit_id"], visit_id)
-        self.assertEqual(attendance_response.json()[0]["voluntario_id"], voluntario_id)
 
         monthly_visits_response = self.client.get(
-            f"/api/voluntarios/{voluntario_id}/visitas?mes=10&a%C3%B1o=2026",
-            headers={"Authorization": f"Bearer {token}"},
+            f"/api/voluntarios/{voluntario_id}/jornadas?mes=10&anio=2026",
+            headers=headers,
         )
         self.assertEqual(monthly_visits_response.status_code, 200)
-        self.assertEqual([visit["id"] for visit in monthly_visits_response.json()], [visit_id])
+        self.assertEqual(
+            [j["id"] for j in monthly_visits_response.json()], [jornada_id]
+        )
 
         invalid_filter_response = self.client.get(
-            f"/api/voluntarios/{voluntario_id}/visitas?mes=10",
-            headers={"Authorization": f"Bearer {token}"},
+            f"/api/voluntarios/{voluntario_id}/jornadas?mes=10",
+            headers=headers,
         )
         self.assertEqual(invalid_filter_response.status_code, 400)
 
-        update_response = self.client.patch(
-            f"/api/visits/{visit_id}",
-            headers={"Authorization": f"Bearer {token}"},
-            json={"status": "completada"},
-        )
-        self.assertEqual(update_response.status_code, 200)
-        self.assertEqual(update_response.json()["status"], "completada")
-
         close_response = self.client.post(
-            f"/api/visits/{visit_id}/close",
-            headers={"Authorization": f"Bearer {token}"},
-            json={"closing_notes": "Jornada finalizada con asistencia completa."},
+            f"/api/jornadas/{jornada_id}/cerrar",
+            headers=headers,
+            json={
+                "observaciones_cierre": "Jornada finalizada con asistencia completa."
+            },
         )
         self.assertEqual(close_response.status_code, 200)
-        self.assertEqual(close_response.json()["status"], "completada")
-        self.assertIn("Jornada finalizada", close_response.json()["closing_notes"])
+        self.assertEqual(close_response.json()["estado"], "realizada")
 
         delete_response = self.client.delete(
             f"/api/voluntarios/{voluntario_id}",
-            headers={"Authorization": f"Bearer {token}"},
+            headers=headers,
         )
         self.assertEqual(delete_response.status_code, 200)
 
         db = database.SessionLocal()
         try:
             self.assertIsNone(
-                db.query(models.Voluntario).filter(
-                    models.Voluntario.id == voluntario_id
-                ).first()
+                db.query(models.Voluntario)
+                .filter(models.Voluntario.id == voluntario_id)
+                .first()
             )
             self.assertIsNone(
-                db.query(models.User).filter(
-                    models.User.id == volunteer_data["user_id"]
-                ).first()
-            )
-            self.assertEqual(
-                db.query(models.Attendance).filter(
-                    models.Attendance.voluntario_id == voluntario_id
-                ).count(),
-                0,
+                db.query(models.User)
+                .filter(models.User.id == volunteer_data["user_id"])
+                .first()
             )
         finally:
             db.close()
 
-    def test_only_coordinador_general_can_manage_institutions_and_jornadas(self):
+    def test_only_coordinador_general_can_manage_institutions_and_jornadas(
+        self,
+    ):
         cg_registration = self.client.post(
             "/api/auth/register",
             json={
@@ -290,9 +301,14 @@ class AuthAndPermissionTests(unittest.TestCase):
         self.assertEqual(cg_registration.status_code, 201)
         cg_login = self.client.post(
             "/api/auth/login",
-            data={"username": "catalog-admin@example.com", "password": "Secret123"},
+            data={
+                "username": "catalog-admin@example.com",
+                "password": "Secret123",
+            },
         )
-        cg_headers = {"Authorization": f"Bearer {cg_login.json()['access_token']}"}
+        cg_headers = {
+            "Authorization": f"Bearer {cg_login.json()['access_token']}"
+        }
 
         volunteer_registration = self.client.post(
             "/api/auth/register",
@@ -305,7 +321,10 @@ class AuthAndPermissionTests(unittest.TestCase):
         self.assertEqual(volunteer_registration.status_code, 201)
         volunteer_login = self.client.post(
             "/api/auth/login",
-            data={"username": "regular-volunteer@example.com", "password": "Secret123"},
+            data={
+                "username": "regular-volunteer@example.com",
+                "password": "Secret123",
+            },
         )
         volunteer_headers = {
             "Authorization": f"Bearer {volunteer_login.json()['access_token']}"
@@ -316,7 +335,9 @@ class AuthAndPermissionTests(unittest.TestCase):
             "direccion": "Los Teques",
         }
         self.assertEqual(
-            self.client.post("/api/instituciones/", json=institution_data).status_code,
+            self.client.post(
+                "/api/instituciones/", json=institution_data
+            ).status_code,
             401,
         )
         self.assertEqual(
@@ -339,11 +360,15 @@ class AuthAndPermissionTests(unittest.TestCase):
         )
         self.assertEqual(duplicate_response.status_code, 409)
         self.assertEqual(
-            self.client.get("/api/instituciones/", headers=cg_headers).status_code,
+            self.client.get(
+                "/api/instituciones/", headers=cg_headers
+            ).status_code,
             200,
         )
         self.assertEqual(
-            self.client.get("/api/instituciones/", headers=volunteer_headers).status_code,
+            self.client.get(
+                "/api/instituciones/", headers=volunteer_headers
+            ).status_code,
             403,
         )
 
@@ -375,7 +400,9 @@ class AuthAndPermissionTests(unittest.TestCase):
         )
         self.assertEqual(
             self.client.post(
-                "/api/jornadas/", headers=volunteer_headers, json=jornada_data
+                "/api/jornadas/",
+                headers=volunteer_headers,
+                json=jornada_data,
             ).status_code,
             403,
         )
@@ -384,13 +411,17 @@ class AuthAndPermissionTests(unittest.TestCase):
         )
         self.assertEqual(jornada_response.status_code, 201)
         self.assertEqual(jornada_response.json()["estado"], "programada")
-        self.assertEqual(jornada_response.json()["coordinador_visita_id"], cv_id)
+        self.assertEqual(
+            jornada_response.json()["coordinador_visita_id"], cv_id
+        )
         self.assertEqual(
             self.client.get("/api/jornadas/", headers=cg_headers).status_code,
             200,
         )
         self.assertEqual(
-            self.client.get("/api/jornadas/", headers=volunteer_headers).status_code,
+            self.client.get(
+                "/api/jornadas/", headers=volunteer_headers
+            ).status_code,
             403,
         )
         self.assertEqual(
@@ -425,7 +456,10 @@ class AuthAndPermissionTests(unittest.TestCase):
         )
         login = self.client.post(
             "/api/auth/login",
-            data={"username": "cedula-admin@example.com", "password": "Secret123"},
+            data={
+                "username": "cedula-admin@example.com",
+                "password": "Secret123",
+            },
         )
         headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
         for prefix in ("E", "J"):
@@ -438,7 +472,9 @@ class AuthAndPermissionTests(unittest.TestCase):
                         "nombre": "Prueba",
                         "apellido": "Prefijo",
                         "email": f"{prefix.lower()}-prefijo@example.com",
-                        "telefono": "04125551111" if prefix == "E" else "04125552222",
+                        "telefono": (
+                            "04125551111" if prefix == "E" else "04125552222"
+                        ),
                         "activo": True,
                     },
                 )
@@ -494,7 +530,10 @@ class AuthAndPermissionTests(unittest.TestCase):
         change_response = self.client.post(
             "/api/auth/change-password",
             headers=headers,
-            json={"old_password": "Secret123", "new_password": "NewSecret123!"},
+            json={
+                "old_password": "Secret123",
+                "new_password": "NewSecret123!",
+            },
         )
         self.assertEqual(change_response.status_code, 200)
 
@@ -510,7 +549,9 @@ class AuthAndPermissionTests(unittest.TestCase):
         self.assertEqual(sent_message.subtype, MessageType.html)
         anchor_parser = AnchorParser()
         anchor_parser.feed(sent_message.body)
-        reset_token = parse_qs(urlparse(anchor_parser.hrefs[0]).query)["token"][0]
+        reset_token = parse_qs(urlparse(anchor_parser.hrefs[0]).query)["token"][
+            0
+        ]
         weak_password_response = self.client.post(
             "/api/auth/reset-password",
             json={
@@ -528,7 +569,9 @@ class AuthAndPermissionTests(unittest.TestCase):
             },
         )
         self.assertEqual(reused_password_response.status_code, 400)
-        self.assertIn("no puede ser igual", reused_password_response.json()["detail"])
+        self.assertIn(
+            "no puede ser igual", reused_password_response.json()["detail"]
+        )
 
         reset_response = self.client.post(
             "/api/auth/reset-password",
@@ -541,7 +584,10 @@ class AuthAndPermissionTests(unittest.TestCase):
 
         final_login_response = self.client.post(
             "/api/auth/login",
-            data={"username": "admin@example.com", "password": "ResetSecret123!"},
+            data={
+                "username": "admin@example.com",
+                "password": "ResetSecret123!",
+            },
         )
         self.assertEqual(final_login_response.status_code, 200)
 

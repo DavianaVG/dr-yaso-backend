@@ -3,14 +3,19 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
-from app.models import AttendanceStatus, EstadoJornada, UserRole, VisitStatus
+from app.models import EstadoJornada, RolEnVisita, UserRole
 
-
-CEDULA_PATTERN = re.compile(r'^V-\d{6,8}$', re.IGNORECASE)
+# ==========================================
+# REGEX PATTERNS & VALIDATIONS
+# ==========================================
+CEDULA_PATTERN = re.compile(r"^V-\d{6,8}$", re.IGNORECASE)
 NOMBRE_PATTERN = re.compile(r"^[^\W\d_]+(?:[ '-][^\W\d_]+)*$", re.UNICODE)
-TELEFONO_PATTERN = re.compile(r'^\+58\d{10}$')
+TELEFONO_PATTERN = re.compile(r"^\+58\d{10}$")
 
 
+# ==========================================
+# VOLUNTARIO
+# ==========================================
 class VoluntarioBase(BaseModel):
     cedula: str
     nombre: str
@@ -20,34 +25,33 @@ class VoluntarioBase(BaseModel):
     telefono: str
     activo: bool = True
 
-    @field_validator('cedula')
+    @field_validator("cedula")
     @classmethod
     def validar_cedula(cls, v: str) -> str:
         v = v.strip().upper()
         if not CEDULA_PATTERN.fullmatch(v):
-            raise ValueError('La cédula debe tener el formato V-12345678.')
+            raise ValueError("La cédula debe tener el formato V-12345678.")
         return v
 
-    @field_validator('nombre', 'apellido')
+    @field_validator("nombre", "apellido")
     @classmethod
     def validar_nombre_y_apellido(cls, v: str) -> str:
         v = v.strip()
         if not v or not NOMBRE_PATTERN.fullmatch(v):
-            raise ValueError('El nombre y el apellido solo pueden contener letras, espacios, guiones o apóstrofes.')
+            raise ValueError("El nombre y el apellido solo pueden contener letras, espacios, guiones o apóstrofes.")
         return v
 
-    @field_validator('telefono')
+    @field_validator("telefono")
     @classmethod
     def normalizar_y_validar_telefono(cls, v: str) -> str:
         v = v.strip()
-
-        if v.startswith('0'):
-            v = f'+58{v[1:]}'
-        elif not v.startswith('+58') and len(v) == 10 and v.isdigit():
-            v = f'+58{v}'
+        if v.startswith("0"):
+            v = f"+58{v[1:]}"
+        elif not v.startswith("+58") and len(v) == 10 and v.isdigit():
+            v = f"+58{v}"
 
         if not TELEFONO_PATTERN.fullmatch(v):
-            raise ValueError('El teléfono debe tener el formato +584241465052 o 04241465052.')
+            raise ValueError("El teléfono debe tener el formato +584241465052 o 04241465052.")
         return v
 
 
@@ -66,6 +70,9 @@ class VoluntarioCreatedResponse(VoluntarioResponse):
     temp_password: str
 
 
+# ==========================================
+# USUARIOS & AUTENTICACIÓN
+# ==========================================
 class UserCreate(BaseModel):
     email: EmailStr
     password: str
@@ -142,6 +149,10 @@ class UserResponseSchema(BaseModel):
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
+
+# ==========================================
+# INSTITUCIÓN
+# ==========================================
 class InstitucionCreate(BaseModel):
     nombre_lugar: str = Field(min_length=1, max_length=200)
     direccion: str | None = Field(default=None, max_length=300)
@@ -169,70 +180,53 @@ class InstitucionOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+# ==========================================
+# JORNADAS, ASISTENCIA E IMPACTO
+# ==========================================
 class JornadaCreate(BaseModel):
     fecha_hora: datetime
     lugar_id: int
-    coordinador_visita_id: int
+    coordinador_visita_id: int | None = None
     instrucciones_convocatoria: str | None = None
+
+
+class AsistenciaItem(BaseModel):
+    user_id: int
+    asistio: bool = True
+    rol_en_visita: RolEnVisita = RolEnVisita.VOLUNTARIO_ACOMPANANTE
+
+
+class RegistrarAsistenciaBatchSchema(BaseModel):
+    asistentes: list[AsistenciaItem]
+
+
+class CierreJornadaSchema(BaseModel):
+    beneficiarios_directos: int
+    beneficiarios_indirectos: int
+    observaciones_cierre: str | None = None
+
+
+class HistorialVoluntarioItemOut(BaseModel):
+    jornada_id: int
+    fecha_hora: datetime
+    lugar_id: int
+    asistio: bool
+    rol_en_visita: RolEnVisita
+
+    model_config = ConfigDict(from_attributes=True)
 
 
 class JornadaOut(BaseModel):
     id: int
     fecha_hora: datetime
     lugar_id: int
-    coordinador_visita_id: int
+    coordinador_visita_id: int | None = None
     estado: EstadoJornada
     instrucciones_convocatoria: str | None = None
     comentarios_cg: str | None = None
-    personas_impactadas: int | None = None
-
-    model_config = ConfigDict(from_attributes=True)
-
-class AttendanceCreate(BaseModel):
-    voluntario_id: int
-    status: AttendanceStatus = AttendanceStatus.PRESENT
-    notes: str | None = None
-
-
-class AttendanceOut(BaseModel):
-    id: int
-    visit_id: int
-    voluntario_id: int
-    status: AttendanceStatus
-    notes: str | None = None
-
-    model_config = ConfigDict(from_attributes=True)
-
-
-class VisitBase(BaseModel):
-    title: str
-    location: str
-    scheduled_at: datetime
-    description: str | None = None
-
-
-class VisitCreate(VisitBase):
-    pass
-
-
-class VisitUpdate(BaseModel):
-    title: str | None = None
-    location: str | None = None
-    scheduled_at: datetime | None = None
-    description: str | None = None
-    status: VisitStatus | None = None
-    closing_notes: str | None = None
-
-
-class VisitClose(BaseModel):
-    closing_notes: str | None = None
-
-
-class VisitOut(VisitBase):
-    id: int
-    status: VisitStatus
-    closing_notes: str | None = None
-    created_at: datetime
-    attendances: list[AttendanceOut] = Field(default_factory=list)
+    beneficiarios_directos: int | None = 0
+    beneficiarios_indirectos: int | None = 0
+    observaciones_cierre: str | None = None
+    cerrada_el: datetime | None = None
 
     model_config = ConfigDict(from_attributes=True)

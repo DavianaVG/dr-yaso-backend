@@ -1,17 +1,38 @@
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query
-from fastapi import status
-from fastapi.security import OAuth2PasswordRequestForm
-from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import extract, or_
-from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
 import secrets
+from sqlalchemy import or_
+from sqlalchemy.exc import IntegrityError
+from fastapi.security import OAuth2PasswordRequestForm
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, status
+from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.orm import Session
 
 from app import database, dependencies, models, schemas
-from app.routers import auth, coordinadores, instituciones, jornadas, visits
+from app.routers import auth, coordinadores, instituciones, jornadas, voluntarios
 from app.security import create_access_token, get_password_hash, verify_password
 
-# 1. Crear las tablas en la base de datos
+# 1. Instanciar FastAPI
+app = FastAPI(
+    title="API Dr. Yaso - Sede Los Teques",
+    description="Sistema automatizado para la gestión operativa e impacto",
+)
+
+# Configurar middleware de CORS (si lo utilizas en tu aplicación)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# 2. Incluir los routers
+app.include_router(auth.router)
+app.include_router(coordinadores.router)
+app.include_router(instituciones.router)
+app.include_router(jornadas.router)
+app.include_router(voluntarios.router)
+
+# 3. Crear las tablas en la base de datos
 models.Base.metadata.create_all(bind=database.engine)
 database.ensure_schema()
 
@@ -19,7 +40,7 @@ database.ensure_schema()
 app = FastAPI(
     title="API Dr. Yaso - Sede Los Teques",
     description="Sistema automatizado para la gestión operativa e impacto social",
-    version="1.0.0"
+    version="1.0.0",
 )
 
 # 3. Configurar CORS
@@ -31,14 +52,14 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# 4. Crear el router con el prefijo "/api"
+# 4. Crear el router con el prefijo "/api" para gestión de voluntarios y auth
 router = APIRouter(prefix="/api")
 
-# 5. Definir tus endpoints usando 'router' en lugar de 'app'
 
 @router.get("/")
 def read_root():
     return {"mensaje": "API de Dr. Yaso funcionando correctamente"}
+
 
 @router.get("/voluntarios", response_model=list[schemas.VoluntarioResponse])
 def obtener_voluntarios(
@@ -47,6 +68,7 @@ def obtener_voluntarios(
 ):
     voluntarios = db.query(models.Voluntario).all()
     return voluntarios
+
 
 @router.post(
     "/voluntarios",
@@ -66,6 +88,7 @@ def crear_voluntario(
     usuario_existente = db.query(models.User).filter(
         models.User.email == voluntario.email
     ).first()
+
     if voluntario_existente or usuario_existente:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -103,30 +126,6 @@ def crear_voluntario(
         "temp_password": temp_password,
     }
 
-@router.get("/voluntarios/{voluntario_id}/visitas", response_model=list[schemas.VisitOut])
-def obtener_visitas_voluntario(
-    voluntario_id: int,
-    mes: int | None = Query(None, ge=1, le=12, description="Número del mes (1-12)"),
-    año: int | None = Query(None, ge=1, description="Año de la visita"),
-    db: Session = Depends(database.get_db),
-    current_user: models.User = Depends(dependencies.get_current_user),
-):
-    volunteer = db.query(models.Voluntario).filter(models.Voluntario.id == voluntario_id).first()
-    if not volunteer:
-        raise HTTPException(status_code=404, detail="Voluntario no encontrado")
-    if (mes is None) != (año is None):
-        raise HTTPException(status_code=400, detail="mes y año deben enviarse juntos")
-
-    query = db.query(models.Visit).join(models.Attendance).filter(
-        models.Attendance.voluntario_id == voluntario_id
-    )
-    if mes is not None and año is not None:
-        query = query.filter(
-            extract("month", models.Visit.scheduled_at) == mes,
-            extract("year", models.Visit.scheduled_at) == año,
-        )
-
-    return query.distinct().order_by(models.Visit.scheduled_at.desc()).all()
 
 @router.put("/voluntarios/{voluntario_id}", response_model=schemas.VoluntarioResponse)
 def actualizar_voluntario(
@@ -189,6 +188,7 @@ def actualizar_voluntario(
     db.refresh(voluntario_db)
     return voluntario_db
 
+
 @router.delete("/voluntarios/{voluntario_id}")
 def eliminar_voluntario(
     voluntario_id: int,
@@ -202,9 +202,6 @@ def eliminar_voluntario(
 
     user_id = voluntario_db.user_id
     try:
-        db.query(models.Attendance).filter(
-            models.Attendance.voluntario_id == voluntario_id
-        ).delete(synchronize_session=False)
         db.delete(voluntario_db)
         db.flush()
         if user_id is not None:
@@ -276,10 +273,10 @@ def login(
         "role": user.role,
     }
 
-# 6. Registrar el router en la aplicación FastAPI
+
+# 5. Registrar los routers en la aplicación FastAPI
 app.include_router(router)
 app.include_router(auth.router)
 app.include_router(coordinadores.router)
 app.include_router(instituciones.router)
 app.include_router(jornadas.router)
-app.include_router(visits.router)
