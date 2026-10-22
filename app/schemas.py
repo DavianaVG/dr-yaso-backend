@@ -184,10 +184,11 @@ class InstitucionOut(BaseModel):
 # JORNADAS, ASISTENCIA E IMPACTO
 # ==========================================
 class JornadaCreate(BaseModel):
-    fecha_hora: datetime
+    fecha: str  # Formato esperado: DD/MM/YYYY
+    hora: str   # Formato esperado: HH:MM
     lugar_id: int
-    coordinador_visita_id: int | None = None
-    instrucciones_convocatoria: str | None = None
+    Pasillero_id: int
+    instrucciones_convocatoria: str
 
 
 class AsistenciaItem(BaseModel):
@@ -201,8 +202,8 @@ class RegistrarAsistenciaBatchSchema(BaseModel):
 
 
 class CierreJornadaSchema(BaseModel):
-    beneficiarios_directos: int
-    beneficiarios_indirectos: int
+    beneficiarios_directos: int = 0
+    beneficiarios_indirectos: int = 0
     observaciones_cierre: str | None = None
 
 
@@ -220,7 +221,7 @@ class JornadaOut(BaseModel):
     id: int
     fecha_hora: datetime
     lugar_id: int
-    coordinador_visita_id: int | None = None
+    Pasillero_id: int | None = None
     estado: EstadoJornada
     instrucciones_convocatoria: str | None = None
     comentarios_cg: str | None = None

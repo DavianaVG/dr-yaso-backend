@@ -1,5 +1,5 @@
 import enum
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from sqlalchemy import Boolean, Column, DateTime, Enum, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import relationship
 
@@ -18,7 +18,7 @@ class EstadoJornada(str, enum.Enum):
     PROGRAMADA = "programada"
     POSPUESTA = "pospuesta"
     CANCELADA = "cancelada"
-    COMPLETADA = "completada"
+    COMPLETADA = "realizada"
 
 
 class RolEnVisita(str, enum.Enum):
@@ -39,7 +39,7 @@ class User(Base):
     apellido = Column(String, nullable=True)
     role = Column(Enum(UserRole), default=UserRole.VOLUNTARIO, nullable=False)
     is_active = Column(Boolean, default=True)
-    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
+    created_at = Column(DateTime, default=lambda: datetime.now(UTC), nullable=False)
 
     # Relaciones
     voluntario = relationship("Voluntario", back_populates="user", uselist=False)
@@ -82,7 +82,7 @@ class Jornada(Base):
     id = Column(Integer, primary_key=True, index=True)
     fecha_hora = Column(DateTime, nullable=False)
     lugar_id = Column(Integer, ForeignKey("instituciones.id", ondelete="RESTRICT"), nullable=False)
-    coordinador_visita_id = Column(Integer, ForeignKey("voluntarios.id"), nullable=True)
+    Pasillero_id = Column(Integer, ForeignKey("voluntarios.id"), nullable=True)
     estado = Column(Enum(EstadoJornada), default=EstadoJornada.PROGRAMADA, nullable=False)
     instrucciones_convocatoria = Column(Text, nullable=True)
     comentarios_cg = Column(Text, nullable=True)
@@ -107,7 +107,7 @@ class JornadaAsistencia(Base):
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     asistio = Column(Boolean, default=True)
     rol_en_visita = Column(Enum(RolEnVisita), default=RolEnVisita.VOLUNTARIO_ACOMPANANTE, nullable=False)
-    registrado_el = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    registrado_el = Column(DateTime, default=lambda: datetime.now(UTC))
 
     # Relaciones
     jornada = relationship("Jornada", back_populates="asistencias")

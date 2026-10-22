@@ -275,7 +275,9 @@ const I18N_MESSAGES = {
         "common.emptyResponse": "The API returned no content.",
         "common.unknownError": "An unexpected error occurred.",
         "common.nameRequired": "Place name is required.",
-        "visits.pageTitle": "Visits - Doctor Yaso"
+        "visits.pageTitle": "Visits - Doctor Yaso",
+        "visits.title": "Jornadas / Visitas",
+        "visits.subtitle": "Histórico operativo y generación de reportes"
     }
 };
 

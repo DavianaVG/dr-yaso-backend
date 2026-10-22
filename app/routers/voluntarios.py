@@ -34,7 +34,7 @@ def obtener_jornadas_voluntario(
         )
 
     # 3. Validar permisos de acceso ( Ownership / Coordinador General )
-    es_coordinador_general = current_user.rol in [
+    es_coordinador_general = current_user.role in [
         models.UserRole.COORDINADOR_GENERAL,
         "coordinador_general",
     ]
@@ -56,7 +56,7 @@ def obtener_jornadas_voluntario(
     return (
         db.query(models.Jornada)
         .filter(
-            models.Jornada.coordinador_visita_id == voluntario_id,
+            models.Jornada.Pasillero_id == voluntario_id,
             extract("month", models.Jornada.fecha_hora) == mes,
             extract("year", models.Jornada.fecha_hora) == anio,
         )

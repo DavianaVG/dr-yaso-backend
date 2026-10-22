@@ -7,30 +7,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
 from app import database, dependencies, models, schemas
-from app.routers import auth, coordinadores, instituciones, jornadas, voluntarios
+from app.routers import auth, coordinadores, instituciones, jornadas, voluntarios, reportes
 from app.security import create_access_token, get_password_hash, verify_password
-
-# 1. Instanciar FastAPI
-app = FastAPI(
-    title="API Dr. Yaso - Sede Los Teques",
-    description="Sistema automatizado para la gestión operativa e impacto",
-)
-
-# Configurar middleware de CORS (si lo utilizas en tu aplicación)
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-# 2. Incluir los routers
-app.include_router(auth.router)
-app.include_router(coordinadores.router)
-app.include_router(instituciones.router)
-app.include_router(jornadas.router)
-app.include_router(voluntarios.router)
 
 # 3. Crear las tablas en la base de datos
 models.Base.metadata.create_all(bind=database.engine)
@@ -280,3 +258,5 @@ app.include_router(auth.router)
 app.include_router(coordinadores.router)
 app.include_router(instituciones.router)
 app.include_router(jornadas.router)
+app.include_router(voluntarios.router)
+app.include_router(reportes.router)

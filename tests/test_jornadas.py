@@ -14,7 +14,7 @@ def test_crear_jornada_exitosa(client, auth_headers_cg):
     payload = {
         "fecha_hora": "2026-10-15T09:00:00",
         "lugar_id": inst_id,
-        "coordinador_visita_id": 1,
+        "Pasillero_id": 1,
         "instrucciones_convocatoria": "Punto de encuentro en la entrada principal.",
     }
 
@@ -27,7 +27,7 @@ def test_crear_jornada_institucion_inexistente(client, auth_headers_cg):
     payload = {
         "fecha_hora": "2026-10-15T09:00:00",
         "lugar_id": 9999,
-        "coordinador_visita_id": 1,
+        "Pasillero_id": 1,
     }
     response = client.post("/api/jornadas/", json=payload, headers=auth_headers_cg)
     assert response.status_code in [status.HTTP_400_BAD_REQUEST, status.HTTP_404_NOT_FOUND]
@@ -37,7 +37,7 @@ def test_crear_jornada_sin_permiso_voluntario(client, auth_headers_voluntario):
     payload = {
         "fecha_hora": "2026-10-15T09:00:00",
         "lugar_id": 1,
-        "coordinador_visita_id": 1,
+        "Pasillero_id": 1,
     }
     response = client.post("/api/jornadas/", json=payload, headers=auth_headers_voluntario)
     assert response.status_code == status.HTTP_403_FORBIDDEN

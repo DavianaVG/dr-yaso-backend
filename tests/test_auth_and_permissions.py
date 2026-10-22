@@ -158,7 +158,7 @@ class AuthAndPermissionTests(unittest.TestCase):
             json={
                 "fecha_hora": "2026-10-10T09:00:00",
                 "lugar_id": lugar_id,
-                "coordinador_visita_id": voluntario_id,
+                "Pasillero_id": voluntario_id,
                 "instrucciones_convocatoria": "Entrega de insumos",
             },
         )
@@ -391,7 +391,7 @@ class AuthAndPermissionTests(unittest.TestCase):
         jornada_data = {
             "fecha_hora": "2026-10-10T09:00:00",
             "lugar_id": institution_id,
-            "coordinador_visita_id": cv_id,
+            "Pasillero_id": cv_id,
             "instrucciones_convocatoria": "Llevar indumentaria completa.",
         }
         self.assertEqual(
@@ -412,7 +412,7 @@ class AuthAndPermissionTests(unittest.TestCase):
         self.assertEqual(jornada_response.status_code, 201)
         self.assertEqual(jornada_response.json()["estado"], "programada")
         self.assertEqual(
-            jornada_response.json()["coordinador_visita_id"], cv_id
+            jornada_response.json()["Pasillero_id"], cv_id
         )
         self.assertEqual(
             self.client.get("/api/jornadas/", headers=cg_headers).status_code,
