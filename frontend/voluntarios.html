@@ -19,6 +19,7 @@
             <div class="navbar-nav ms-auto">
                 <a class="nav-link" href="index.html" data-i18n="nav.home">Inicio</a>
                 <a class="nav-link active" href="voluntarios.html" aria-current="page" data-i18n="nav.volunteers">Voluntarios</a>
+                <a class="nav-link" href="jornadas-admin.html" data-i18n="nav.journeyManagement">Convocatorias</a>
                 <a class="nav-link" href="visitas.html" data-i18n="nav.visits">Visitas</a>
                 <button class="btn btn-outline-light btn-sm ms-2" id="language-toggle" type="button" aria-label="English">English</button>
             </div>
@@ -43,15 +44,33 @@
 
         <div id="resultado-registro" class="alert alert-success alert-dismissible fade show" role="status" hidden>
             <h2 class="h6 alert-heading"><i class="bi bi-building-fill text-danger fs-5 me-2" aria-hidden="true"></i><span data-i18n="volunteers.registeredTitle">Voluntario registrado</span></h2>
-            <p class="mb-1" data-i18n="volunteers.credentialsDescription">Entrega estas credenciales temporales al voluntario:</p>
+            <p class="mb-1" data-i18n="volunteers.credentialsDescription">Enviamos un enlace para crear una contraseña y activar la cuenta a:</p>
             <div><span data-i18n="volunteers.email">Correo:</span> <strong id="credencial-email"></strong></div>
-            <div><span data-i18n="volunteers.temporaryPassword">Contraseña temporal:</span> <code id="credencial-password"></code></div>
             <button class="btn-close" id="cerrar-credenciales" type="button" aria-label="Cerrar" data-i18n-aria-label="common.close"></button>
         </div>
         <div id="resultado-actualizacion" class="alert alert-success alert-dismissible fade show" role="status" hidden>
             <i class="bi bi-building-fill text-danger fs-5 me-2" aria-hidden="true"></i><span data-i18n="volunteers.updated">Los datos del voluntario se actualizaron correctamente.</span>
             <button class="btn-close" id="cerrar-actualizacion" type="button" aria-label="Cerrar" data-i18n-aria-label="common.close"></button>
         </div>
+
+        <section class="card border-0 shadow-sm mb-4" aria-labelledby="titulo-coordinadores">
+            <div class="card-body">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <div>
+                        <h2 class="h5 fw-bold mb-1" id="titulo-coordinadores">
+                            <i class="bi bi-person-badge-fill me-2 text-danger" aria-hidden="true"></i><span data-i18n="coordinators.title">Coordinadores Generales</span>
+                        </h2>
+                        <p class="text-muted small mb-0" data-i18n="coordinators.description">Contactos de la coordinación activa de la sede.</p>
+                    </div>
+                    <button class="btn btn-danger" id="btn-agregar-coordinador" type="button" data-bs-toggle="modal" data-bs-target="#modal-coordinador" hidden>
+                        <i class="bi bi-person-plus-fill me-1" aria-hidden="true"></i><span data-i18n="coordinators.add">Agregar CG</span>
+                    </button>
+                </div>
+                <div id="tarjetas-coordinadores" class="row g-3" aria-live="polite">
+                    <p class="text-center text-muted py-3 mb-0" data-i18n="coordinators.loading">Cargando coordinadores...</p>
+                </div>
+            </div>
+        </section>
 
         <section class="card border-0 shadow-sm mb-4" aria-labelledby="titulo-catalogo">
             <div class="card-body">
@@ -178,6 +197,48 @@
                         <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" data-i18n="common.cancel">Cancelar</button>
                         <button type="submit" class="btn btn-danger" id="btn-guardar">
                             <i class="bi bi-check2 me-1" aria-hidden="true"></i><span data-i18n="common.save">Registrar</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modal-coordinador" tabindex="-1" aria-labelledby="titulo-modal-coordinador" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form id="form-coordinador">
+                    <div class="modal-header bg-danger text-white">
+                        <h2 class="modal-title h5 fw-bold" id="titulo-modal-coordinador">
+                            <i class="bi bi-person-plus-fill me-2" aria-hidden="true"></i><span data-i18n="coordinators.addTitle">Registrar Coordinador General</span>
+                        </h2>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar" data-i18n-aria-label="common.close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div id="error-formulario-coordinador" class="alert alert-danger py-2" role="alert" hidden></div>
+                        <div class="row g-3 mb-3">
+                            <div class="col-sm-6">
+                                <label for="coordinador-nombre" class="form-label" data-i18n="volunteers.firstName">Nombre</label>
+                                <input id="coordinador-nombre" class="form-control" maxlength="100" required>
+                            </div>
+                            <div class="col-sm-6">
+                                <label for="coordinador-apellido" class="form-label" data-i18n="volunteers.lastName">Apellido</label>
+                                <input id="coordinador-apellido" class="form-control" maxlength="100" required>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="coordinador-email" class="form-label" data-i18n="volunteers.emailLabel">Correo electrónico</label>
+                            <input id="coordinador-email" type="email" class="form-control" required>
+                        </div>
+                        <div>
+                            <label for="coordinador-password" class="form-label" data-i18n="login.password">Contraseña</label>
+                            <input id="coordinador-password" type="password" class="form-control" minlength="8" autocomplete="new-password" required>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" data-i18n="common.cancel">Cancelar</button>
+                        <button type="submit" class="btn btn-danger" id="btn-guardar-coordinador">
+                            <i class="bi bi-check2 me-1" aria-hidden="true"></i><span data-i18n="coordinators.add">Agregar CG</span>
                         </button>
                     </div>
                 </form>

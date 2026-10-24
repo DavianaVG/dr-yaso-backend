@@ -1,10 +1,15 @@
-// URL base de tu servidor backend FastAPI
-const API_URL = "http://127.0.0.1:8000/api/voluntarios";
+// URL base relativa para funcionar en local, ngrok y despliegues
+const API_URL = "/api/voluntarios";
 
 // Función para obtener y cargar la lista real de voluntarios
 async function cargarMetricas() {
     try {
-        const response = await fetch(API_URL);
+        const response = await fetch(API_URL, {
+            headers: {
+                "ngrok-skip-browser-warning": "69420",
+                "Content-Type": "application/json",
+            },
+        });
         
         if (!response.ok) {
             throw new Error(`Error en la petición: ${response.statusText}`);
@@ -35,11 +40,14 @@ async function cargarMetricas() {
             }
 
             voluntarios.forEach(vol => {
-                // Evaluamos 'activo' enviada por FastAPI (o fallback a estatus_operativo)
-                const estaActivo = vol.activo !== undefined ? vol.activo : vol.estatus_operativo;
-                const estatusBadge = estaActivo 
-                    ? '<span class="badge bg-success">Activo</span>' 
-                    : '<span class="badge bg-secondary">Inactivo</span>';
+                const estatus = vol.estatus_operativo
+                    || (vol.activo ? "Activo" : "Inactivo");
+                const badgePorEstatus = {
+                    Activo: '<span class="badge bg-success">Activo</span>',
+                    Pendiente: '<span class="badge bg-warning text-dark">Pendiente</span>',
+                    Inactivo: '<span class="badge bg-secondary">Inactivo</span>',
+                };
+                const estatusBadge = badgePorEstatus[estatus] || badgePorEstatus.Inactivo;
 
                 // Leemos 'stage_name'
                 const clown = vol.stage_name || vol.nombre_clown || "";

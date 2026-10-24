@@ -3,12 +3,44 @@ from sqlalchemy import extract
 from sqlalchemy.orm import Session
 
 from app import database, models, dependencies, schemas
+from app.volunteer_history import obtener_historial_voluntario, obtener_voluntario_activo
 
 
 router = APIRouter(
     prefix="/api/voluntarios",
     tags=["Voluntarios"],
 )
+historial_router = APIRouter(
+    prefix="/api/voluntario",
+    tags=["Voluntarios"],
+)
+
+
+def _obtener_perfil_voluntario(
+    db: Session,
+    current_user: models.User,
+) -> models.Voluntario:
+    return obtener_voluntario_activo(db, current_user)
+
+
+@router.get("/me", response_model=schemas.VoluntarioPerfilOut)
+def obtener_mi_perfil(
+    db: Session = Depends(database.get_db),
+    current_user: models.User = Depends(dependencies.get_current_user),
+):
+    return _obtener_perfil_voluntario(db, current_user)
+
+
+@historial_router.get(
+    "/historial",
+    response_model=list[schemas.VoluntarioHistorialOut],
+)
+def obtener_mi_historial(
+    db: Session = Depends(database.get_db),
+    current_user: models.User = Depends(dependencies.get_current_user),
+):
+    return obtener_historial_voluntario(db, current_user)
+
 
 @router.get("/{voluntario_id}/jornadas", response_model=list[schemas.JornadaOut])
 def obtener_jornadas_voluntario(
@@ -18,6 +50,12 @@ def obtener_jornadas_voluntario(
     db: Session = Depends(database.get_db),
     current_user: models.User = Depends(dependencies.get_current_user),
 ):
+    if current_user.role != models.UserRole.COORDINADOR_GENERAL:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Solo un Coordinador General puede consultar el historial operativo de jornadas.",
+        )
+
     # 1. Validar parámetros obligatorios
     if mes is None or anio is None:
         raise HTTPException(
@@ -33,26 +71,6 @@ def obtener_jornadas_voluntario(
             detail="Voluntario no encontrado.",
         )
 
-    # 3. Validar permisos de acceso ( Ownership / Coordinador General )
-    es_coordinador_general = current_user.role in [
-        models.UserRole.COORDINADOR_GENERAL,
-        "coordinador_general",
-    ]
-    
-    # Compara contra el user_id vinculado al voluntario o el id del voluntario según corresponda en tus modelos
-    es_dueno = (
-        current_user.id == voluntario.user_id 
-        if hasattr(voluntario, "user_id") and voluntario.user_id 
-        else current_user.id == voluntario_id
-    )
-
-    if not es_coordinador_general and not es_dueno:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="No tienes permiso para consultar las jornadas de otro voluntario.",
-        )
-
-    # 4. Retornar las jornadas del voluntario
     return (
         db.query(models.Jornada)
         .filter(

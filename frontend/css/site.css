@@ -20,6 +20,48 @@
     white-space: nowrap;
 }
 
+.btn-confirmar-asistencia {
+    --bs-btn-color: #64c27b;
+    --bs-btn-bg: transparent;
+    --bs-btn-border-color: #64c27b;
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: #64c27b;
+    --bs-btn-hover-border-color: #64c27b;
+    --bs-btn-active-color: #fff;
+    --bs-btn-active-bg: #64c27b;
+    --bs-btn-active-border-color: #64c27b;
+    --bs-btn-disabled-color: #64c27b;
+    --bs-btn-disabled-bg: transparent;
+    --bs-btn-disabled-border-color: #64c27b;
+}
+
+.btn-confirmar-asistencia-confirmada {
+    --bs-btn-color: #64c27b;
+    --bs-btn-bg: transparent;
+    --bs-btn-border-color: #64c27b;
+}
+
+.btn-rechazar-asistencia {
+    --bs-btn-color: #dc3545;
+    --bs-btn-bg: transparent;
+    --bs-btn-border-color: #dc3545;
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: #dc3545;
+    --bs-btn-hover-border-color: #dc3545;
+    --bs-btn-active-color: #fff;
+    --bs-btn-active-bg: #dc3545;
+    --bs-btn-active-border-color: #dc3545;
+    --bs-btn-disabled-color: #dc3545;
+    --bs-btn-disabled-bg: transparent;
+    --bs-btn-disabled-border-color: #dc3545;
+}
+
+.btn-rechazar-asistencia-rechazada {
+    --bs-btn-color: #dc3545;
+    --bs-btn-bg: transparent;
+    --bs-btn-border-color: #dc3545;
+}
+
 @media (max-width: 480px) {
     .site-brand-logo {
         height: 44px;

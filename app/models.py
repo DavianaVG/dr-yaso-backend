@@ -1,7 +1,7 @@
 import enum
 from datetime import UTC, datetime
-from sqlalchemy import Boolean, Column, DateTime, Enum, ForeignKey, Integer, String, Text
-from sqlalchemy.orm import relationship
+from sqlalchemy import Boolean, Column, DateTime, Enum, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy.orm import relationship, synonym
 
 from app.database import Base
 
@@ -12,6 +12,12 @@ from app.database import Base
 class UserRole(str, enum.Enum):
     COORDINADOR_GENERAL = "coordinador_general"
     VOLUNTARIO = "voluntario"
+
+
+class EstatusOperativo(str, enum.Enum):
+    PENDIENTE = "Pendiente"
+    ACTIVO = "Activo"
+    INACTIVO = "Inactivo"
 
 
 class EstadoJornada(str, enum.Enum):
@@ -39,6 +45,7 @@ class User(Base):
     apellido = Column(String, nullable=True)
     role = Column(Enum(UserRole), default=UserRole.VOLUNTARIO, nullable=False)
     is_active = Column(Boolean, default=True)
+    email_verification_token_id = Column(String(128), nullable=True)
     created_at = Column(DateTime, default=lambda: datetime.now(UTC), nullable=False)
 
     # Relaciones
@@ -58,10 +65,20 @@ class Voluntario(Base):
     email = Column(String, unique=True, index=True, nullable=False)
     telefono = Column(String, unique=True, nullable=False)
     activo = Column(Boolean, default=True)
+    estatus_operativo = Column(
+        Enum(
+            EstatusOperativo,
+            values_callable=lambda estados: [estado.value for estado in estados],
+        ),
+        default=EstatusOperativo.PENDIENTE,
+        server_default=EstatusOperativo.PENDIENTE.value,
+        nullable=False,
+    )
 
     # Relaciones
     user = relationship("User", back_populates="voluntario")
     jornadas_coordinadas = relationship("Jornada", back_populates="coordinador_visita")
+    confirmaciones_jornada = relationship("JornadaAsistencia", back_populates="voluntario")
 
 
 class Institucion(Base):
@@ -85,11 +102,20 @@ class Jornada(Base):
     Pasillero_id = Column(Integer, ForeignKey("voluntarios.id"), nullable=True)
     estado = Column(Enum(EstadoJornada), default=EstadoJornada.PROGRAMADA, nullable=False)
     instrucciones_convocatoria = Column(Text, nullable=True)
+    instrucciones = synonym("instrucciones_convocatoria")
     comentarios_cg = Column(Text, nullable=True)
 
     # Métricas de Cierre e Impacto
     beneficiarios_directos = Column(Integer, default=0)
     beneficiarios_indirectos = Column(Integer, default=0)
+    pacientes_ninos = Column(Integer, nullable=False, default=0)
+    pacientes_adultos = Column(Integer, nullable=False, default=0)
+    acompanantes = Column(Integer, nullable=False, default=0)
+    personal_medico = Column(Integer, nullable=False, default=0)
+    personal_apoyo = Column(Integer, nullable=False, default=0)
+    pisos_visitados = Column(Integer, nullable=True)
+    emergencia_registrada = Column(Text, nullable=True)
+    observaciones = Column(Text, nullable=True)
     observaciones_cierre = Column(Text, nullable=True)
     cerrada_el = Column(DateTime, nullable=True)
 
@@ -101,14 +127,20 @@ class Jornada(Base):
 
 class JornadaAsistencia(Base):
     __tablename__ = "jornada_asistencias"
+    __table_args__ = (
+        UniqueConstraint("jornada_id", "voluntario_id", name="uq_jornada_voluntario"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     jornada_id = Column(Integer, ForeignKey("jornadas.id", ondelete="CASCADE"), nullable=False)
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    voluntario_id = Column(Integer, ForeignKey("voluntarios.id", ondelete="CASCADE"), nullable=True)
     asistio = Column(Boolean, default=True)
+    asistencia_reportada = Column(Boolean, nullable=True)
     rol_en_visita = Column(Enum(RolEnVisita), default=RolEnVisita.VOLUNTARIO_ACOMPANANTE, nullable=False)
     registrado_el = Column(DateTime, default=lambda: datetime.now(UTC))
 
     # Relaciones
     jornada = relationship("Jornada", back_populates="asistencias")
     user = relationship("User", back_populates="asistencias")
+    voluntario = relationship("Voluntario", back_populates="confirmaciones_jornada")

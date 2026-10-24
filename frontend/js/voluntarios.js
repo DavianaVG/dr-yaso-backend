@@ -1,15 +1,19 @@
-const API_URL = "http://127.0.0.1:8000/api/voluntarios";
-const INSTITUCIONES_URL = "http://127.0.0.1:8000/api/instituciones/";
+const API_URL = "/api/voluntarios";
+const INSTITUCIONES_URL = "/api/instituciones/";
+const COORDINADORES_URL = "/api/coordinadores/";
 let voluntarioEditandoId = null;
 let voluntariosCargados = [];
 let institucionesCargadas = [];
+let coordinadoresCargados = [];
 
 document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("form-voluntario").addEventListener("submit", registrarVoluntario);
+    document.getElementById("form-coordinador").addEventListener("submit", registrarCoordinador);
     document.getElementById("buscar-voluntario").addEventListener("input", renderizarVoluntarios);
     document.addEventListener("dr-yaso-language-change", () => {
         cargarVoluntarios();
         cargarInstituciones();
+        cargarCoordinadores();
         document.getElementById("error-institucion").hidden = true;
     });
     const inputCedula = document.getElementById("input-cedula");
@@ -37,7 +41,11 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         }
     });
-    document.getElementById("btn-recargar").addEventListener("click", cargarVoluntarios);
+    document.getElementById("btn-recargar").addEventListener("click", () => {
+        cargarVoluntarios();
+        cargarInstituciones();
+        cargarCoordinadores();
+    });
     document.getElementById("cerrar-credenciales").addEventListener("click", () => {
         document.getElementById("resultado-registro").hidden = true;
     });
@@ -46,8 +54,11 @@ document.addEventListener("DOMContentLoaded", () => {
     });
     document.querySelector('[data-bs-target="#modal-voluntario"]').addEventListener("click", prepararRegistroVoluntario);
     document.getElementById("form-institucion").addEventListener("submit", registrarInstitucion);
+    document.getElementById("btn-agregar-coordinador").hidden =
+        localStorage.getItem("role") !== "coordinador_general";
     cargarVoluntarios();
     cargarInstituciones();
+    cargarCoordinadores();
 });
 
 function obtenerHeadersAutorizacion(headers = {}) {
@@ -58,7 +69,41 @@ function obtenerHeadersAutorizacion(headers = {}) {
         throw new Error(t("volunteers.cgRequired"));
     }
 
-    return { ...headers, Authorization: `Bearer ${token}` };
+    return {
+        ...headers,
+        Authorization: `Bearer ${token}`,
+        "ngrok-skip-browser-warning": "69420",
+        "Content-Type": "application/json",
+    };
+}
+
+function obtenerHeadersUsuario(headers = {}) {
+    const token = localStorage.getItem("token");
+    if (!token) {
+        throw new Error(t("volunteers.sessionExpired"));
+    }
+    return {
+        ...headers,
+        Authorization: `Bearer ${token}`,
+        "ngrok-skip-browser-warning": "69420",
+        "Content-Type": "application/json",
+    };
+}
+
+function obtenerEmailSesion() {
+    try {
+        const token = localStorage.getItem("token");
+        const segmento = token.split(".")[1];
+        if (!segmento) return null;
+        const payload = segmento
+            .replace(/-/g, "+")
+            .replace(/_/g, "/")
+            .padEnd(Math.ceil(segmento.length / 4) * 4, "=");
+        const bytes = Uint8Array.from(atob(payload), (character) => character.charCodeAt(0));
+        return JSON.parse(new TextDecoder().decode(bytes)).sub || null;
+    } catch {
+        return null;
+    }
 }
 
 async function obtenerDetalleError(response) {
@@ -88,6 +133,8 @@ function traducirErrorBackend(mensaje) {
     const errores = [
         [/Ya existe (otro )?voluntario con esa cédula, correo o teléfono/i, "volunteers.duplicate"],
         [/Ya existe un usuario con ese correo/i, "volunteers.accountDuplicate"],
+        [/El correo ya se encuentra registrado/i, "volunteers.accountDuplicate"],
+        [/No puedes eliminar tu propio acceso/i, "coordinators.selfDelete"],
         [/Ya existe una institución con ese nombre/i, "institutions.duplicate"],
         [/No se puede eliminar una institución asociada a jornadas/i, "institutions.inUse"],
         [/Institución no encontrada/i, "institutions.notFound"],
@@ -171,9 +218,16 @@ function renderizarVoluntarios() {
 
         const celdaEstatus = document.createElement("td");
         const badge = document.createElement("span");
-        const activo = Boolean(voluntario.activo);
-        badge.className = `badge ${activo ? "bg-success" : "bg-secondary"}`;
-        badge.textContent = activo ? t("volunteers.active") : t("volunteers.inactive");
+        const estatus = voluntario.estatus_operativo
+            || (voluntario.activo ? "Activo" : "Inactivo");
+        const estados = {
+            Activo: { className: "bg-success", label: "volunteers.active" },
+            Pendiente: { className: "bg-warning text-dark", label: "volunteers.pending" },
+            Inactivo: { className: "bg-secondary", label: "volunteers.inactive" },
+        };
+        const estado = estados[estatus] || estados.Inactivo;
+        badge.className = `badge ${estado.className}`;
+        badge.textContent = t(estado.label);
         celdaEstatus.appendChild(badge);
         fila.appendChild(celdaEstatus);
 
@@ -187,6 +241,25 @@ function renderizarVoluntarios() {
         botonEditar.innerHTML = '<i class="bi bi-pencil" aria-hidden="true"></i>';
         botonEditar.addEventListener("click", () => prepararEdicion(voluntario));
         celdaAcciones.appendChild(botonEditar);
+
+        if (estatus === "Pendiente" && localStorage.getItem("role") === "coordinador_general") {
+            const botonReenviar = document.createElement("button");
+            botonReenviar.type = "button";
+            botonReenviar.className = "btn btn-sm btn-outline-primary me-1";
+            botonReenviar.title = t("volunteers.resendPasswordLink");
+            botonReenviar.setAttribute(
+                "aria-label",
+                t("volunteers.resendPasswordLinkFor", {
+                    name: `${voluntario.nombre} ${voluntario.apellido}`,
+                })
+            );
+            botonReenviar.innerHTML = '<i class="bi bi-envelope-arrow-up" aria-hidden="true"></i>';
+            botonReenviar.addEventListener(
+                "click",
+                () => reenviarEnlaceContrasena(voluntario.id)
+            );
+            celdaAcciones.appendChild(botonReenviar);
+        }
 
         const botonEliminar = document.createElement("button");
         botonEliminar.type = "button";
@@ -271,6 +344,24 @@ function renderizarInstituciones() {
     document.getElementById("tabla-instituciones").replaceChildren(...filas);
 }
 
+async function reenviarEnlaceContrasena(voluntarioId) {
+    try {
+        const response = await fetch(
+            `${API_URL}/${voluntarioId}/reenviar-enlace-contrasena`,
+            {
+                method: "POST",
+                headers: obtenerHeadersAutorizacion(),
+            }
+        );
+        if (!response.ok) {
+            throw new Error(await obtenerDetalleError(response));
+        }
+        alert(t("volunteers.passwordLinkSent"));
+    } catch (error) {
+        alert(error.message || t("volunteers.passwordLinkError"));
+    }
+}
+
 async function cargarInstituciones() {
     mostrarEstadoInstituciones(t("institutions.loading"));
 
@@ -287,6 +378,142 @@ async function cargarInstituciones() {
     } catch (error) {
         console.error("Error al cargar instituciones:", error);
         mostrarEstadoInstituciones(error.message || t("institutions.loadError"), "danger");
+    }
+}
+
+function mostrarEstadoCoordinadores(mensaje, tipo = "muted", permitirReintento = false) {
+    const estado = document.createElement("p");
+    estado.className = `text-center text-${tipo} py-3 mb-0 col-12`;
+    estado.textContent = mensaje;
+    if (permitirReintento) {
+        const boton = document.createElement("button");
+        boton.type = "button";
+        boton.className = "btn btn-sm btn-outline-danger ms-2";
+        boton.textContent = t("common.retry");
+        boton.addEventListener("click", cargarCoordinadores);
+        estado.append(" ", boton);
+    }
+    document.getElementById("tarjetas-coordinadores").replaceChildren(estado);
+}
+
+function renderizarCoordinadores() {
+    const contenedor = document.getElementById("tarjetas-coordinadores");
+    if (coordinadoresCargados.length === 0) {
+        mostrarEstadoCoordinadores(t("coordinators.empty"));
+        return;
+    }
+
+    const esCoordinador = localStorage.getItem("role") === "coordinador_general";
+    const emailSesion = obtenerEmailSesion();
+    const tarjetas = coordinadoresCargados.map((coordinador) => {
+        const columna = document.createElement("div");
+        columna.className = "col-md-6 col-xl-4";
+        const tarjeta = document.createElement("article");
+        tarjeta.className = "card h-100 border";
+        const cuerpo = document.createElement("div");
+        cuerpo.className = "card-body d-flex align-items-start gap-3";
+        const icono = document.createElement("i");
+        icono.className = "bi bi-person-circle text-danger fs-2";
+        icono.setAttribute("aria-hidden", "true");
+        const detalle = document.createElement("div");
+        detalle.className = "min-w-0 flex-grow-1";
+        const nombre = document.createElement("h3");
+        nombre.className = "h6 fw-bold mb-1";
+        nombre.textContent = [coordinador.nombre, coordinador.apellido].filter(Boolean).join(" ") || coordinador.email;
+        const correo = document.createElement("a");
+        correo.className = "small text-break";
+        correo.href = `mailto:${coordinador.email}`;
+        correo.textContent = coordinador.email;
+        const etiqueta = document.createElement("div");
+        etiqueta.className = "small text-muted mt-1";
+        etiqueta.textContent = t("coordinators.role");
+        detalle.append(nombre, correo, etiqueta);
+        cuerpo.append(icono, detalle);
+
+        if (esCoordinador && emailSesion && coordinador.email.toLowerCase() !== emailSesion.toLowerCase()) {
+            const acciones = document.createElement("div");
+            acciones.className = "ms-auto";
+            const botonEliminar = document.createElement("button");
+            botonEliminar.type = "button";
+            botonEliminar.className = "btn btn-sm btn-outline-danger";
+            botonEliminar.title = t("coordinators.deleteTitle");
+            botonEliminar.setAttribute("aria-label", t("coordinators.deleteLabel", { name: nombre.textContent }));
+            botonEliminar.innerHTML = '<i class="bi bi-trash" aria-hidden="true"></i>';
+            botonEliminar.addEventListener("click", () => eliminarCoordinador(coordinador));
+            acciones.appendChild(botonEliminar);
+            cuerpo.appendChild(acciones);
+        }
+
+        tarjeta.appendChild(cuerpo);
+        columna.appendChild(tarjeta);
+        return columna;
+    });
+    contenedor.replaceChildren(...tarjetas);
+}
+
+async function cargarCoordinadores() {
+    mostrarEstadoCoordinadores(t("coordinators.loading"));
+    try {
+        const response = await fetch(COORDINADORES_URL, {
+            headers: obtenerHeadersUsuario(),
+        });
+        if (!response.ok) {
+            throw new Error(await obtenerDetalleError(response));
+        }
+        coordinadoresCargados = await response.json();
+        renderizarCoordinadores();
+    } catch (error) {
+        console.error("Error al cargar coordinadores:", error);
+        mostrarEstadoCoordinadores(error.message || t("coordinators.loadError"), "danger", true);
+    }
+}
+
+async function registrarCoordinador(event) {
+    event.preventDefault();
+    const formulario = event.currentTarget;
+    const boton = document.getElementById("btn-guardar-coordinador");
+    const error = document.getElementById("error-formulario-coordinador");
+    error.hidden = true;
+    boton.disabled = true;
+    try {
+        const response = await fetch(COORDINADORES_URL, {
+            method: "POST",
+            headers: obtenerHeadersAutorizacion({ "Content-Type": "application/json" }),
+            body: JSON.stringify({
+                nombre: document.getElementById("coordinador-nombre").value.trim(),
+                apellido: document.getElementById("coordinador-apellido").value.trim(),
+                email: document.getElementById("coordinador-email").value.trim(),
+                password: document.getElementById("coordinador-password").value,
+            }),
+        });
+        if (!response.ok) {
+            throw new Error(await obtenerDetalleError(response));
+        }
+        formulario.reset();
+        bootstrap.Modal.getOrCreateInstance(document.getElementById("modal-coordinador")).hide();
+        await cargarCoordinadores();
+    } catch (requestError) {
+        error.textContent = requestError.message || t("coordinators.createError");
+        error.hidden = false;
+    } finally {
+        boton.disabled = false;
+    }
+}
+
+async function eliminarCoordinador(coordinador) {
+    const nombre = [coordinador.nombre, coordinador.apellido].filter(Boolean).join(" ") || coordinador.email;
+    if (!window.confirm(t("coordinators.deleteConfirm", { name: nombre }))) return;
+    try {
+        const response = await fetch(`${COORDINADORES_URL}${coordinador.id}`, {
+            method: "DELETE",
+            headers: obtenerHeadersAutorizacion(),
+        });
+        if (!response.ok) {
+            throw new Error(await obtenerDetalleError(response));
+        }
+        await cargarCoordinadores();
+    } catch (error) {
+        window.alert(error.message || t("coordinators.deleteError"));
     }
 }
 
@@ -429,7 +656,6 @@ async function registrarVoluntario(event) {
         } else {
             const creado = await response.json();
             document.getElementById("credencial-email").textContent = creado.email;
-            document.getElementById("credencial-password").textContent = creado.temp_password;
             document.getElementById("resultado-registro").hidden = false;
         }
         formulario.reset();

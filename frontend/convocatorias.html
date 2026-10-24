@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title data-i18n="convocations.pageTitle">Convocatorias - Doctor Yaso</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="css/site.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+    <nav class="navbar navbar-expand-lg navbar-dark bg-danger shadow-sm">
+        <div class="container">
+            <a class="navbar-brand site-brand" href="index.html">
+                <img src="img/Logo_sin_fondo_dy-removebg-preview.png" alt="Logo de Doctor Yaso Internacional" data-i18n-alt="brand.logoAlt" class="site-brand-logo">
+                <span class="site-brand-location">- Los Teques</span>
+            </a>
+            <div class="navbar-nav ms-auto align-items-lg-center">
+                <a class="nav-link active" href="#perfil-voluntario" aria-current="page" data-i18n="volunteerPortal.profileNav">Mi perfil</a>
+                <button class="btn btn-outline-light btn-sm ms-lg-2" id="language-toggle" type="button" aria-label="English">English</button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container py-4 py-md-5">
+        <section id="perfil-voluntario" class="card border-0 shadow-sm mb-4" aria-labelledby="perfil-titulo">
+            <div class="card-body p-4">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+                    <div>
+                        <h2 id="perfil-titulo" class="h4 fw-bold mb-1" data-i18n="volunteerPortal.profileTitle">Mi perfil</h2>
+                        <p class="text-muted mb-0" data-i18n="volunteerPortal.profileHelp">Consulta tus datos personales.</p>
+                    </div>
+                </div>
+                <div id="estado-perfil" class="alert alert-info py-2" role="status" aria-live="polite" data-i18n="volunteerPortal.profileLoading">
+                    Cargando perfil...
+                </div>
+                <div id="datos-perfil" hidden>
+                    <div class="row g-3">
+                        <div class="col-12 col-md-6"><div class="small text-muted" data-i18n="volunteerPortal.firstName">Nombre</div><div id="perfil-nombre" class="fw-semibold"></div></div>
+                        <div class="col-12 col-md-6"><div class="small text-muted" data-i18n="volunteerPortal.lastName">Apellido</div><div id="perfil-apellido" class="fw-semibold"></div></div>
+                        <div class="col-12 col-md-6"><div class="small text-muted" data-i18n="volunteerPortal.idNumber">Cédula</div><div id="perfil-cedula" class="fw-semibold"></div></div>
+                        <div class="col-12 col-md-6"><div class="small text-muted" data-i18n="volunteerPortal.stageName">Nombre clown (opcional)</div><div id="perfil-stage-name" class="fw-semibold"></div></div>
+                        <div class="col-12 col-md-6"><div class="small text-muted" data-i18n="volunteerPortal.phone">Teléfono</div><div id="perfil-telefono" class="fw-semibold"></div></div>
+                        <div class="col-12 col-md-6"><div class="small text-muted" data-i18n="volunteerPortal.email">Correo</div><div id="perfil-email" class="fw-semibold"></div></div>
+                    </div>
+                    <p class="small text-muted mb-0 mt-3" data-i18n="volunteerPortal.profileContactCoordinator">Para actualizar tus datos personales, por favor ponte en contacto con el Coordinador General.</p>
+                </div>
+            </div>
+        </section>
+
+        <section id="historial-voluntario" class="card border-0 shadow-sm mb-4" aria-labelledby="historial-titulo">
+            <div class="card-body p-4">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <h2 id="historial-titulo" class="h4 fw-bold mb-0" data-i18n="volunteerPortal.historyTitle">Mi Historial de Jornadas</h2>
+                    <div id="acciones-exportar-historial" class="d-flex gap-2" hidden>
+                        <button id="btn-exportar-historial-pdf" class="btn btn-outline-danger btn-sm" type="button">
+                            <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>
+                            <span data-i18n="volunteerPortal.exportPdf">Exportar PDF</span>
+                        </button>
+                        <button id="btn-exportar-historial-excel" class="btn btn-outline-success btn-sm" type="button">
+                            <i class="bi bi-file-earmark-excel me-1" aria-hidden="true"></i>
+                            <span data-i18n="volunteerPortal.exportExcel">Exportar Excel</span>
+                        </button>
+                    </div>
+                </div>
+                <div id="estado-exportacion-historial" class="alert py-2" role="status" aria-live="polite" hidden></div>
+                <div id="estado-historial" class="alert alert-info py-2" role="status" aria-live="polite"></div>
+                <div class="table-responsive">
+                    <table id="tabla-historial" class="table table-striped align-middle mb-0" hidden>
+                        <thead>
+                            <tr>
+                                <th scope="col" data-i18n="volunteerPortal.historyDate">Fecha</th>
+                                <th scope="col" data-i18n="volunteerPortal.historyInstitution">Institución</th>
+                                <th scope="col" data-i18n="volunteerPortal.historyRole">Rol</th>
+                                <th scope="col" data-i18n="volunteerPortal.historyStatus">Estatus</th>
+                            </tr>
+                        </thead>
+                        <tbody id="filas-historial"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+            <div>
+                <h1 class="h3 fw-bold mb-1" data-i18n="convocations.title">Convocatorias activas</h1>
+                <p class="text-muted mb-0" data-i18n="convocations.subtitle">Consulta las jornadas y confirma tu participación.</p>
+            </div>
+            <div class="d-flex gap-2">
+                <a class="btn btn-outline-danger" id="acceso-panel-pasillero" href="pasillero.html" hidden data-i18n="lead.nav">Control de visita</a>
+                <button class="btn btn-outline-danger" id="btn-recargar-convocatorias" type="button">
+                    <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>
+                    <span data-i18n="convocations.refresh">Actualizar</span>
+                </button>
+            </div>
+        </div>
+
+        <div id="estado-convocatorias" class="alert alert-info" role="status" aria-live="polite" data-i18n="convocations.loading">
+            Cargando convocatorias...
+        </div>
+        <div id="grid-convocatorias" class="row g-3" aria-live="polite"></div>
+    </main>
+
+    <script src="js/i18n.js"></script>
+    <script src="js/convocatorias.js?v=20261024-historial-rol"></script>
+</body>
+</html>
