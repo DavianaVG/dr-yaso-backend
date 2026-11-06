@@ -30,7 +30,7 @@ def test_volunteer_profile_is_read_only(client, db, auth_headers_voluntario):
         cedula="V-12345678",
         nombre="Ana",
         apellido="Voluntaria",
-        stage_name="Dra. Sonrisa",
+        stage_name="Sonrisa",
         email="ana@example.com",
         telefono="+584120000001",
         activo=True,
@@ -49,7 +49,7 @@ def test_volunteer_profile_is_read_only(client, db, auth_headers_voluntario):
         "cedula": "V-12345678",
         "nombre": "Ana",
         "apellido": "Voluntaria",
-        "stage_name": "Dra. Sonrisa",
+        "stage_name": "Sonrisa",
         "email": "ana@example.com",
         "telefono": "+584120000001",
     }
@@ -73,6 +73,229 @@ def test_volunteer_profile_is_read_only(client, db, auth_headers_voluntario):
         "/api/voluntarios/me",
         headers=_authorization(coordinator),
     ).status_code == 403
+
+
+def test_coordinator_can_use_linked_volunteer_profile_without_changing_login(
+    client, db, auth_headers_cg
+):
+    coordinator = db.query(models.User).filter_by(email="cg@test.com").one()
+    password_hash = coordinator.hashed_password
+    response = client.post(
+        "/api/voluntarios",
+        headers=auth_headers_cg,
+        json={
+            "cedula": "V-14156841",
+            "nombre": "Sindy",
+            "apellido": "Rodríguez",
+            "stage_name": "Sindiru",
+            "email": coordinator.email,
+            "telefono": "+584141413192",
+            "activo": True,
+        },
+    )
+
+    assert response.status_code == 201
+    volunteer = db.query(models.Voluntario).filter_by(id=response.json()["id"]).one()
+    assert volunteer.user_id == coordinator.id
+    assert volunteer.estatus_operativo == models.EstatusOperativo.ACTIVO
+    assert coordinator.role == models.UserRole.COORDINADOR_GENERAL
+    assert coordinator.email == "cg@test.com"
+    assert coordinator.hashed_password == password_hash
+
+    login_response = client.post(
+        "/api/auth/login",
+        data={"username": "cg@test.com", "password": "password123"},
+    )
+    assert login_response.status_code == 200
+    assert login_response.json()["role"] == "coordinador_general"
+
+    profile_response = client.get(
+        "/api/voluntarios/me",
+        headers=auth_headers_cg,
+    )
+    assert profile_response.status_code == 200
+    assert profile_response.json()["email"] == "cg@test.com"
+
+    institution = models.Institucion(
+        nombre_lugar="Hospital del CG",
+        is_active=True,
+    )
+    db.add(institution)
+    db.flush()
+    assigned_journey = models.Jornada(
+        fecha_hora=datetime.now() + timedelta(days=5),
+        lugar_id=institution.id,
+        Pasillero_id=volunteer.id,
+        estado=models.EstadoJornada.PROGRAMADA,
+    )
+    completed_journey = models.Jornada(
+        fecha_hora=datetime.now() - timedelta(days=5),
+        lugar_id=institution.id,
+        Pasillero_id=volunteer.id,
+        estado=models.EstadoJornada.COMPLETADA,
+    )
+    db.add_all([assigned_journey, completed_journey])
+    db.commit()
+
+    calls = client.get(
+        "/api/jornadas/activas",
+        headers=auth_headers_cg,
+    )
+    assert calls.status_code == 200
+    assert assigned_journey.id in [item["id"] for item in calls.json()]
+    assignments = client.get(
+        "/api/jornadas/mis-asignaciones",
+        headers=auth_headers_cg,
+    )
+    assert assignments.status_code == 200
+    assert [item["id"] for item in assignments.json()] == [assigned_journey.id]
+    control_response = client.get(
+        f"/api/jornadas/{assigned_journey.id}/control",
+        headers=auth_headers_cg,
+    )
+    assert control_response.status_code == 200
+    attendance_response = client.post(
+        f"/api/jornadas/{assigned_journey.id}/asistencia",
+        headers=auth_headers_cg,
+    )
+    assert attendance_response.status_code == 200
+
+    history_response = client.get(
+        "/api/voluntario/historial",
+        headers=auth_headers_cg,
+    )
+    assert history_response.status_code == 200
+    assert history_response.json()[0]["jornada_id"] == completed_journey.id
+
+    changed_email = client.put(
+        f"/api/voluntarios/{volunteer.id}",
+        headers=auth_headers_cg,
+        json={
+            "cedula": "V-14156841",
+            "nombre": "Sindy Actualizada",
+            "apellido": "Rodríguez",
+            "stage_name": "Sindiru",
+            "email": "otro-cg-correo@test.com",
+            "telefono": "+584141413192",
+            "activo": True,
+        },
+    )
+    assert changed_email.status_code == 400
+    assert coordinator.email == "cg@test.com"
+    assert coordinator.role == models.UserRole.COORDINADOR_GENERAL
+    assert coordinator.hashed_password == password_hash
+
+    delete_response = client.delete(
+        f"/api/voluntarios/{volunteer.id}",
+        headers=auth_headers_cg,
+    )
+    assert delete_response.status_code == 200
+    assert db.query(models.User).filter_by(id=coordinator.id).one()
+
+
+def test_linked_coordinator_passillero_counts_in_volunteer_history(
+    client, db, auth_headers_cg
+):
+    coordinator = db.query(models.User).filter_by(email="cg@test.com").one()
+    volunteer = models.Voluntario(
+        user_id=coordinator.id,
+        cedula="V-76543210",
+        nombre="Clara",
+        apellido="Coordinadora",
+        email=coordinator.email,
+        telefono="+584120000009",
+        activo=True,
+        estatus_operativo=models.EstatusOperativo.ACTIVO,
+    )
+    institution = models.Institucion(
+        nombre_lugar="Hospital CG Pasillero",
+        is_active=True,
+    )
+    db.add_all([volunteer, institution])
+    db.flush()
+    journey = models.Jornada(
+        fecha_hora=datetime(2026, 11, 6, 0, 30),
+        lugar_id=institution.id,
+        Pasillero_coordinador_id=coordinator.id,
+        estado=models.EstadoJornada.COMPLETADA,
+    )
+    db.add(journey)
+    db.commit()
+
+    personal_history = client.get(
+        "/api/voluntario/historial",
+        headers=auth_headers_cg,
+    )
+    assert personal_history.status_code == 200
+    assert personal_history.json() == [
+        {
+            "jornada_id": journey.id,
+            "fecha_hora": "2026-11-06T00:30:00",
+            "institucion": "Hospital CG Pasillero",
+            "rol": "Pasillero",
+            "estatus": "realizada",
+        }
+    ]
+
+    coordinator_statistics = client.get(
+        f"/api/voluntarios/{volunteer.id}/estadisticas",
+        headers=auth_headers_cg,
+    )
+    assert coordinator_statistics.status_code == 200
+    assert coordinator_statistics.json()["visitas"] == [
+        {"fecha_hora": "2026-11-06T00:30:00", "rol": "Pasillero"}
+    ]
+
+    monthly_journeys = client.get(
+        f"/api/voluntarios/{volunteer.id}/jornadas?mes=11&anio=2026",
+        headers=auth_headers_cg,
+    )
+    assert monthly_journeys.status_code == 200
+    assert [item["id"] for item in monthly_journeys.json()] == [journey.id]
+
+
+def test_existing_unlinked_volunteer_can_be_linked_to_coordinator(
+    client, db, auth_headers_cg
+):
+    coordinator = db.query(models.User).filter_by(email="cg@test.com").one()
+    password_hash = coordinator.hashed_password
+    volunteer = models.Voluntario(
+        cedula="V-14156842",
+        nombre="Sindy",
+        apellido="Rodríguez",
+        email="sindy@example.com",
+        telefono="+584141413193",
+        activo=True,
+        estatus_operativo=models.EstatusOperativo.ACTIVO,
+    )
+    db.add(volunteer)
+    db.commit()
+
+    response = client.put(
+        f"/api/voluntarios/{volunteer.id}",
+        headers=auth_headers_cg,
+        json={
+            "cedula": "V-14156842",
+            "nombre": "Sindy",
+            "apellido": "Rodríguez",
+            "email": coordinator.email,
+            "telefono": "+584141413193",
+            "activo": True,
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["user_id"] == coordinator.id
+    assert coordinator.role == models.UserRole.COORDINADOR_GENERAL
+    assert coordinator.email == "cg@test.com"
+    assert coordinator.hashed_password == password_hash
+
+    login_response = client.post(
+        "/api/auth/login",
+        data={"username": coordinator.email, "password": "password123"},
+    )
+    assert login_response.status_code == 200
+    assert login_response.json()["role"] == "coordinador_general"
 
 
 def test_volunteer_history_only_includes_own_past_attendance(

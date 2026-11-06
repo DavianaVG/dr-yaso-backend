@@ -2,11 +2,10 @@ workspace "Proyecto Universitario - Sistema API REST" "Modelo C4 completo de la 
 
     model {
         # -------------------------------------------------------------
-        # ACTORES / USUARIOS (Corregidos según requerimientos reales)
+        # ACTORES / USUARIOS
         # -------------------------------------------------------------
-        voluntario = person "Voluntario" "Usuario que únicamente consulta la programación y cronogramas." "Voluntario"
-        pasillero = person "Pasillero" "Encargado de registrar jornadas de trabajo, asistencia y comentarios de visitas." "Pasillero"
-        coordinador = person "Coordinador General" "Encargado del mantenimiento del sistema y la gestión integral (CRUD) de voluntarios." "Coordinador"
+        usuario = person "Coordinador / Usuario" "Usuario encargado de interactuar con el sistema (gestión de voluntarios, guardias y reportes)." "Usuario"
+        admin = person "Administrador del Sistema" "Administrador encargado del mantenimiento y gestión global de accesos." "Admin"
 
         # -------------------------------------------------------------
         # NIVEL 1: SISTEMA EN CONTEXTO (System Context)
@@ -23,9 +22,9 @@ workspace "Proyecto Universitario - Sistema API REST" "Modelo C4 completo de la 
                 # -------------------------------------------------------------
                 # NIVEL 3: COMPONENTES (Components)
                 # -------------------------------------------------------------
-                authController = component "Auth Controller / Middleware" "Gestiona la autenticación de usuarios, protección de rutas por roles y generación de tokens JWT." "FastAPI Depends / OAuth2"
-                voluntariosComponent = component "Módulo de Voluntarios" "Administra el registro, edición, eliminación y consulta de datos de voluntarios." "Python Package / Domain Logic"
-                guardiasComponent = component "Módulo de Guardias y Jornadas" "Gestiona la programación, registro de asistencia y comentarios por parte del pasillero." "Python Package / Domain Logic"
+                authController = component "Auth Controller / Middleware" "Gestiona la autenticación de usuarios, protección de rutas y generación de tokens JWT." "FastAPI Depends / OAuth2"
+                voluntariosComponent = component "Módulo de Voluntarios" "Administra el registro, edición y consulta de datos de voluntarios." "Python Package / Domain Logic"
+                guardiasComponent = component "Módulo de Guardias" "Gestiona la programación, asignación y seguimiento de guardias." "Python Package / Domain Logic"
                 reportesComponent = component "Módulo de Reportes Post-Visita" "Genera e interpreta los datos post-visita e informes descargables." "Python Package / Domain Logic"
                 dbRepository = component "Database Repository / ORM" "Gestiona el acceso a datos y las transacciones en la base de datos." "SQLAlchemy / ORM"
 
@@ -45,27 +44,24 @@ workspace "Proyecto Universitario - Sistema API REST" "Modelo C4 completo de la 
         # RELACIONES
         # -------------------------------------------------------------
         # Relaciones Nivel 1 (Contexto)
-        voluntario -> sistema "Consulta el programa de guardias y cronogramas"
-        pasillero -> sistema "Registra jornadas, control de asistencia y comentarios post-visita"
-        coordinador -> sistema "Gestiona voluntarios (CRUD), administra reportes y mantenimiento del sistema"
+        usuario -> sistema "Consulta y registra guardias, reportes y voluntarios mediante la interfaz"
+        admin -> sistema "Administra usuarios, asignación de roles y configuraciones del sistema"
 
         # Relaciones Nivel 2 (Contenedores)
-        voluntario -> webApp "Usa" "HTTPS"
-        pasillero -> webApp "Usa" "HTTPS"
-        coordinador -> webApp "Usa" "HTTPS"
-        
+        usuario -> webApp "Usa" "HTTPS"
+        admin -> webApp "Usa" "HTTPS"
         webApp -> apiRest "Consume endpoints y envía credenciales" "JSON / HTTPS (API REST + JWT)"
         apiRest -> database "Lee y escribe datos en 3FN" "SQL / TCP 5432"
 
         # Relaciones Nivel 3 (Componentes dentro de API REST)
-        webApp -> authController "Autentica y obtiene JWT según rol" "HTTP POST /login"
-        webApp -> voluntariosComponent "Consulta y gestión de voluntarios" "HTTP REST /voluntarios"
-        webApp -> guardiasComponent "Registra y consulta jornadas/asistencias" "HTTP REST /jornadas"
+        webApp -> authController "Autentica y obtiene JWT" "HTTP POST /login"
+        webApp -> voluntariosComponent "Envía peticiones CRUD de voluntarios" "HTTP REST /voluntarios"
+        webApp -> guardiasComponent "Envía peticiones CRUD de guardias" "HTTP REST /guardias"
         webApp -> reportesComponent "Solicita reportes post-visita" "HTTP REST /reportes"
 
-        voluntariosComponent -> authController "Valida Token y Rol" "Internal Call"
-        guardiasComponent -> authController "Valida Token y Rol" "Internal Call"
-        reportesComponent -> authController "Valida Token y Rol" "Internal Call"
+        voluntariosComponent -> authController "Valida Token JWT" "Internal Call"
+        guardiasComponent -> authController "Valida Token JWT" "Internal Call"
+        reportesComponent -> authController "Valida Token JWT" "Internal Call"
 
         voluntariosComponent -> dbRepository "Usa para persistencia" "Internal Call"
         guardiasComponent -> dbRepository "Usa para persistencia" "Internal Call"
@@ -111,15 +107,11 @@ workspace "Proyecto Universitario - Sistema API REST" "Modelo C4 completo de la 
                 background #08427b
                 color #ffffff
             }
-            element "Voluntario" {
-                background #2b7bbf
-                color #ffffff
-            }
-            element "Pasillero" {
+            element "Usuario" {
                 background #1168bd
                 color #ffffff
             }
-            element "Coordinador" {
+            element "Admin" {
                 background #0b4884
                 color #ffffff
             }

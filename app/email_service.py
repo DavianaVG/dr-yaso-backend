@@ -11,7 +11,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 logger = logging.getLogger(__name__)
-OFFICIAL_MAIL_FROM = os.getenv("MAIL_FROM", "davinagonza2026@gmail.com")
+DEFAULT_MAIL_FROM = "losteques@doctoryaso.com"
 
 
 class EmailDeliveryError(RuntimeError):
@@ -45,6 +45,10 @@ def enviar_correo_verificacion(
     url_confirmacion: str,
     establecer_contrasena: bool = False,
 ) -> None:
+    parsed_url = urlsplit(url_confirmacion)
+    if parsed_url.scheme not in {"http", "https"} or not parsed_url.netloc:
+        raise ValueError("url_confirmacion debe ser una URL HTTP o HTTPS absoluta.")
+
     asunto = (
         "Activa tu cuenta y crea tu contraseña - Doctor Yaso"
         if establecer_contrasena
@@ -57,7 +61,12 @@ def enviar_correo_verificacion(
         if establecer_contrasena
         else "confirma tu correo electrónico para activar tu cuenta de voluntario"
     )
-    texto = f"Hola {nombre}, {accion}: {url_confirmacion}\nEste enlace es válido durante 24 horas."
+    texto = (
+        f"Hola {nombre}, {accion}.\n"
+        "Este enlace es válido durante 24 horas.\n\n"
+        "Si el botón no funciona, copia y pega este enlace en tu navegador:\n"
+        f"{url_confirmacion}"
+    )
     titulo = (
         "Crea tu contraseña y activa tu cuenta"
         if establecer_contrasena
@@ -86,6 +95,7 @@ def enviar_correo_verificacion(
             <p style="text-align:center;padding:12px 0 20px;">
               <a href="{enlace}" style="display:inline-block;padding:14px 24px;border-radius:6px;background:#dc3545;color:#ffffff;text-decoration:none;font-weight:700;">{texto_boton}</a>
             </p>
+            <p style="font-size:13px;line-height:1.5;word-break:break-all;">Si el botón no funciona, copia y pega este enlace en tu navegador:<br><span style="color:#6c757d;">{enlace}</span></p>
             <p style="font-size:13px;line-height:1.5;color:#6c757d;">El enlace vence en 24 horas. Si no solicitaste esta cuenta, puedes ignorar este mensaje.</p>
           </td></tr>
         </table>
@@ -103,18 +113,21 @@ def enviar_correo_verificacion(
 def _enviar_correo(destinatario: str, asunto: str, texto: str, html: str) -> None:
     servidor = os.getenv("MAIL_SERVER")
     usuario = os.getenv("MAIL_USERNAME")
+    remitente = os.getenv("MAIL_FROM") or usuario
     contrasena = os.getenv("MAIL_PASSWORD")
     puerto = int(os.getenv("MAIL_PORT", "587"))
     if not servidor:
         raise RuntimeError("MAIL_SERVER debe estar configurado.")
-    if usuario != OFFICIAL_MAIL_FROM:
-        raise RuntimeError("MAIL_USERNAME debe ser la cuenta de pruebas configurada.")
+    if not usuario:
+        raise RuntimeError("MAIL_USERNAME debe estar configurado.")
+    if remitente != usuario:
+        raise RuntimeError("MAIL_FROM debe coincidir con MAIL_USERNAME.")
     if not contrasena:
         raise RuntimeError("MAIL_PASSWORD debe contener la contraseña de aplicación de Gmail.")
 
     mensaje = EmailMessage()
     mensaje["Subject"] = asunto
-    mensaje["From"] = OFFICIAL_MAIL_FROM
+    mensaje["From"] = remitente
     mensaje["To"] = destinatario
     mensaje.set_content(texto)
     mensaje.add_alternative(html, subtype="html")
@@ -135,9 +148,9 @@ async def enviar_alerta_jornada(
     *,
     cambio: bool = False,
     cancelada: bool = False,
-) -> None:
+) -> int:
     if not destinatarios:
-        return
+        return 0
 
     asunto = (
         "Jornada cancelada - Doctor Yaso"
@@ -264,3 +277,4 @@ async def enviar_alerta_jornada(
             errores,
             len(set(destinatarios)),
         )
+    return errores

@@ -418,6 +418,7 @@ def _obtener_asistentes_por_jornada(
         models.Voluntario.id == models.JornadaAsistencia.voluntario_id,
     ).filter(
         models.JornadaAsistencia.jornada_id.in_(jornada_ids),
+        models.JornadaAsistencia.asistio.is_(True),
         models.JornadaAsistencia.asistencia_reportada.is_(True),
     ).order_by(
         models.JornadaAsistencia.jornada_id,
@@ -428,6 +429,44 @@ def _obtener_asistentes_por_jornada(
     for jornada_id, voluntario in registros:
         asistentes.setdefault(jornada_id, []).append(voluntario)
     return asistentes
+
+
+def _nombre_pasillero_reporte(jornada: models.Jornada) -> str:
+    def nombre_completo(*partes: str | None) -> str:
+        return " ".join(
+            parte.strip()
+            for parte in partes
+            if parte and parte.strip() and parte.strip().casefold() != "none"
+        )
+
+    nombre_guardado = nombre_completo(
+        jornada.pasillero_nombre,
+        jornada.pasillero_apellido,
+    )
+    if nombre_guardado:
+        return nombre_guardado
+    if jornada.coordinador_visita:
+        nombre_voluntario = nombre_completo(
+            jornada.coordinador_visita.nombre,
+            jornada.coordinador_visita.apellido,
+        )
+        if nombre_voluntario:
+            return nombre_voluntario
+    if jornada.coordinador_pasillero:
+        coordinador = jornada.coordinador_pasillero
+        perfil_voluntario = coordinador.voluntario
+        nombre_coordinador = nombre_completo(
+            coordinador.nombre or (
+                perfil_voluntario.nombre if perfil_voluntario else None
+            ),
+            coordinador.apellido or (
+                perfil_voluntario.apellido if perfil_voluntario else None
+            ),
+        )
+        if nombre_coordinador:
+            return nombre_coordinador
+        return coordinador.email
+    return "No asignado"
 
 
 @router.get("/jornadas/historico")
@@ -441,17 +480,17 @@ def consultar_historico_jornadas(
         query = query.filter(extract('year', models.Jornada.fecha_hora) == year)
     
     jornadas = query.all()
+    asistentes_por_jornada = _obtener_asistentes_por_jornada(
+        [jornada.id for jornada in jornadas],
+        db,
+    )
     jornadas_con_detalles = []
     
     for j in jornadas:
         institucion = db.query(models.Institucion).filter(models.Institucion.id == j.lugar_id).first() if j.lugar_id else None
         nombre_lugar = institucion.nombre_lugar if institucion else "Sin institución asignada"
         
-        pasillero_nombre = (
-            f"{j.coordinador_visita.nombre} {j.coordinador_visita.apellido}"
-            if j.coordinador_visita
-            else "No asignado"
-        )
+        pasillero_nombre = _nombre_pasillero_reporte(j)
 
         estado_str = j.estado.value if hasattr(j.estado, "value") else str(j.estado)
         estado_limpio = (
@@ -466,7 +505,33 @@ def consultar_historico_jornadas(
             "lugar_id": j.lugar_id,
             "nombre_lugar": nombre_lugar,
             "pasillero": pasillero_nombre,
-            "estado": estado_limpio
+            "estado": estado_limpio,
+            "pacientes_ninos": j.pacientes_ninos,
+            "pacientes_adultos": j.pacientes_adultos,
+            "acompanantes": j.acompanantes,
+            "acompanantes_ninos": j.acompanantes_ninos,
+            "acompanantes_adultos": j.acompanantes_adultos,
+            "personal_medico": j.personal_medico,
+            "personal_enfermeria": j.personal_enfermeria,
+            "personal_apoyo": j.personal_apoyo,
+            "personal_limpieza": j.personal_limpieza,
+            "personal_seguridad": j.personal_seguridad,
+            "pisos_visitados": j.pisos_visitados,
+            "emergencia_registrada": j.emergencia_registrada,
+            "observaciones": j.observaciones,
+            "observaciones_volcada": j.observaciones_volcada,
+            "asistentes_historicos": [
+                {"nombre": asistente.nombre, "apellido": asistente.apellido}
+                for asistente in j.asistentes_historicos
+            ],
+            "voluntarios_asistentes": [
+                {
+                    "nombre": voluntario.nombre,
+                    "apellido": voluntario.apellido,
+                    "cedula": voluntario.cedula,
+                }
+                for voluntario in asistentes_por_jornada.get(j.id, [])
+            ],
         })
     
     return {
@@ -507,11 +572,13 @@ def exportar_reporte_excel(
         bottom=openpyxl.styles.Side(style="thin", color="D3D3D3")
     )
     
-    # Encabezados ampliados con todas las métricas del modal
     headers = [
         "ID Jornada", "Fecha y Hora", "Institución", "Pasillero", "Estado",
-        "Pacientes Niños", "Pacientes Adultos", "Acompañantes",
-        "Personal Médico", "Personal Apoyo", "Pisos Visitados", "Emergencia", "Observaciones"
+        "Pacientes Niños", "Pacientes Adultos", "Acompañantes Niños",
+        "Acompañantes Adultos", "Acompañantes Total", "Personal Médico",
+        "Enfermeras", "Personal de Limpieza", "Personal de Seguridad",
+        "Personal de Apoyo", "Pisos Visitados", "Emergencia",
+        "Observaciones de la visita", "Observaciones de la volcada",
     ]
     ws.append(headers)
 
@@ -529,6 +596,11 @@ def exportar_reporte_excel(
         query = query.filter(extract('year', models.Jornada.fecha_hora) == year)
     
     jornadas = query.all()
+    if jornada_id is not None and not jornadas:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Jornada no encontrada.",
+        )
     asistentes_por_jornada = _obtener_asistentes_por_jornada(
         [jornada.id for jornada in jornadas],
         db,
@@ -538,11 +610,7 @@ def exportar_reporte_excel(
         institucion = db.query(models.Institucion).filter(models.Institucion.id == j.lugar_id).first() if j.lugar_id else None
         nombre_lugar = institucion.nombre_lugar if institucion else "Sin institución"
         
-        pasillero_nombre = (
-            f"{j.coordinador_visita.nombre} {j.coordinador_visita.apellido}"
-            if j.coordinador_visita
-            else "No asignado"
-        )
+        pasillero_nombre = _nombre_pasillero_reporte(j)
         
         estado_str = j.estado.value if hasattr(j.estado, "value") else str(j.estado)
         estado_limpio = (
@@ -551,19 +619,17 @@ def exportar_reporte_excel(
             else estado_str.capitalize()
         )
         
-        # Lectura de los detalles/métricas desde la relación de la jornada (o valores por defecto)
-        ninos = j.pacientes_ninos
-        adultos = j.pacientes_adultos
-        acompanantes = j.acompanantes
-        medicos = j.personal_medico
-        apoyo = j.personal_apoyo
         pisos = j.pisos_visitados or "N/A"
         emergencia = j.emergencia_registrada or "Ninguna"
         observaciones = j.observaciones or "N/A"
+        observaciones_volcada = j.observaciones_volcada or "N/A"
 
         row_data = [
             j.id, str(j.fecha_hora), nombre_lugar, pasillero_nombre, estado_limpio,
-            ninos, adultos, acompanantes, medicos, apoyo, pisos, emergencia, observaciones
+            j.pacientes_ninos, j.pacientes_adultos, j.acompanantes_ninos,
+            j.acompanantes_adultos, j.acompanantes, j.personal_medico,
+            j.personal_enfermeria, j.personal_limpieza, j.personal_seguridad,
+            j.personal_apoyo, pisos, emergencia, observaciones, observaciones_volcada,
         ]
         ws.append(row_data)
         
@@ -571,7 +637,7 @@ def exportar_reporte_excel(
             cell = ws.cell(row=row_idx, column=col_num)
             cell.font = body_font
             cell.border = thin_border
-            if col_num in [1, 5, 6, 7, 8, 9, 10]:
+            if col_num == 1 or 5 <= col_num <= 15:
                 cell.alignment = openpyxl.styles.Alignment(horizontal="center", vertical="center")
             else:
                 cell.alignment = openpyxl.styles.Alignment(horizontal="left", vertical="center")
@@ -592,13 +658,20 @@ def exportar_reporte_excel(
         "Nombre Clown",
     ])
     for jornada in jornadas:
+        nombres_registrados = set()
+        for asistente in jornada.asistentes_historicos:
+            nombre_completo = f"{asistente.nombre} {asistente.apellido}"
+            nombres_registrados.add(nombre_completo.casefold())
+            asistentes_ws.append([jornada.id, nombre_completo, "", ""])
         for voluntario in asistentes_por_jornada.get(jornada.id, []):
-            asistentes_ws.append([
-                jornada.id,
-                f"{voluntario.nombre} {voluntario.apellido}",
-                voluntario.cedula,
-                voluntario.stage_name or "N/A",
-            ])
+            nombre_completo = f"{voluntario.nombre} {voluntario.apellido}"
+            if nombre_completo.casefold() not in nombres_registrados:
+                asistentes_ws.append([
+                    jornada.id,
+                    nombre_completo,
+                    voluntario.cedula,
+                    voluntario.stage_name or "N/A",
+                ])
     for celda in asistentes_ws[1]:
         celda.font = header_font
         celda.fill = header_fill
@@ -645,6 +718,11 @@ def exportar_reporte_pdf(
         query = query.filter(extract('year', models.Jornada.fecha_hora) == year)
     
     jornadas = query.all()
+    if jornada_id is not None and not jornadas:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Jornada no encontrada.",
+        )
     asistentes_por_jornada = _obtener_asistentes_por_jornada(
         [jornada.id for jornada in jornadas],
         db,
@@ -655,43 +733,54 @@ def exportar_reporte_pdf(
         institucion = db.query(models.Institucion).filter(models.Institucion.id == j.lugar_id).first() if j.lugar_id else None
         nombre_lugar = institucion.nombre_lugar if institucion else "Sin institución"
         
-        pasillero_nombre = "No asignado"
-        if hasattr(j, "pasillero") and j.pasillero:
-            pasillero_nombre = f"{j.pasillero.nombre} {j.pasillero.apellido}"
-        elif hasattr(j, "pasillero_id") and j.pasillero_id:
-            vol = db.query(models.Voluntario).filter(models.Voluntario.id == j.pasillero_id).first()
-            if vol:
-                pasillero_nombre = f"{vol.nombre} {vol.apellido}"
+        pasillero_nombre = _nombre_pasillero_reporte(j)
         
         estado_str = j.estado.value if hasattr(j.estado, "value") else str(j.estado)
-        estado_limpio = "Completada" if "COMPLETADA" in estado_str.upper() else estado_str.capitalize()
+        estado_limpio = (
+            "Completada"
+            if estado_str.lower() in {"completada", "realizada"}
+            else estado_str.capitalize()
+        )
         
-        ninos = j.pacientes_ninos
-        adultos = j.pacientes_adultos
-        acompanantes = j.acompanantes
-        medicos = j.personal_medico
-        apoyo = j.personal_apoyo
         pisos = j.pisos_visitados or "N/A"
         emergencia = j.emergencia_registrada or "Ninguna"
         observaciones = j.observaciones or "N/A"
+        observaciones_volcada = j.observaciones_volcada or "N/A"
 
         lineas_pdf.append(f"ID Jornada: #{j.id} | Fecha: {j.fecha_hora}")
         lineas_pdf.append(f"Institucion: {nombre_lugar} | Pasillero: {pasillero_nombre}")
         lineas_pdf.append(f"Estado: {estado_limpio}")
-        lineas_pdf.append(f"Pacientes (Ninos/Adultos/Acomp): {ninos} / {adultos} / {acompanantes}")
-        lineas_pdf.append(f"Personal (Medico/Apoyo): {medicos} / {apoyo}")
+        lineas_pdf.append(
+            f"Pacientes (Ninos/Adultos): {j.pacientes_ninos} / {j.pacientes_adultos}"
+        )
+        lineas_pdf.append(
+            "Acompanantes (Ninos/Adultos/Total): "
+            f"{j.acompanantes_ninos} / {j.acompanantes_adultos} / {j.acompanantes}"
+        )
+        lineas_pdf.append(
+            "Personal (Medico/Enfermeria/Limpieza/Seguridad/Apoyo): "
+            f"{j.personal_medico} / {j.personal_enfermeria} / "
+            f"{j.personal_limpieza} / {j.personal_seguridad} / {j.personal_apoyo}"
+        )
         lineas_pdf.append(f"Pisos Visitados: {pisos} | Emergencias: {emergencia}")
         lineas_pdf.append(f"Observaciones: {observaciones}")
+        lineas_pdf.append(f"Observaciones de la volcada: {observaciones_volcada}")
         lineas_pdf.append("Voluntarios asistentes:")
         asistentes = asistentes_por_jornada.get(j.id, [])
-        if asistentes:
-            lineas_pdf.extend(
-                f"- {voluntario.nombre} {voluntario.apellido} | "
-                f"Cedula: {voluntario.cedula} | "
-                f"Nombre Clown: {voluntario.stage_name or 'N/A'}"
-                for voluntario in asistentes
-            )
-        else:
+        nombres_registrados = set()
+        for asistente in j.asistentes_historicos:
+            nombre_completo = f"{asistente.nombre} {asistente.apellido}"
+            nombres_registrados.add(nombre_completo.casefold())
+            lineas_pdf.append(f"- {nombre_completo}")
+        for voluntario in asistentes:
+            nombre_completo = f"{voluntario.nombre} {voluntario.apellido}"
+            if nombre_completo.casefold() not in nombres_registrados:
+                nombres_registrados.add(nombre_completo.casefold())
+                lineas_pdf.append(
+                    f"- {nombre_completo} | Cédula: {voluntario.cedula} | "
+                    f"Nombre artístico: {voluntario.stage_name or 'N/A'}"
+                )
+        if not nombres_registrados:
             lineas_pdf.append("- No hay voluntarios registrados como asistentes.")
         lineas_pdf.append("-" * 50)
 

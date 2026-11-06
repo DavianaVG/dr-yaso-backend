@@ -35,7 +35,7 @@
     <!-- Navbar / Barra Superior Institucional -->
     <nav class="navbar navbar-expand-lg navbar-dark bg-danger mb-0 shadow-sm">
         <div class="container">
-            <a class="navbar-brand site-brand" href="index.html">
+            <a class="navbar-brand site-brand" href="/">
                 <img src="img/Logo_sin_fondo_dy-removebg-preview.png" alt="Logo de Doctor Yaso Internacional" class="site-brand-logo">
                 <span class="site-brand-location">- Los Teques</span>
             </a>
@@ -50,41 +50,15 @@
                     <li class="nav-item d-flex align-items-center">
                         <button class="btn btn-outline-light btn-sm fw-bold" id="language-toggle" type="button" onclick="cambiarIdioma()">English</button>
                     </li>
-                    <li class="nav-item dropdown">
-                        <button class="btn btn-outline-light dropdown-toggle fw-bold" type="button" id="dropdownCoordinador" data-bs-toggle="dropdown" aria-expanded="false">
-                            <i class="bi bi-person-badge-fill me-1"></i><span>Coordinador</span>
+                    <li class="nav-item">
+                        <button class="btn btn-outline-light fw-bold" type="button" data-bs-toggle="modal" data-bs-target="#modalLogin" onclick="prepararLogin('coordinador')">
+                            <i class="bi bi-person-badge-fill me-1"></i><span>Coordinador General</span>
                         </button>
-                        <ul class="dropdown-menu dropdown-menu-end shadow" aria-labelledby="dropdownCoordinador">
-                            <li>
-                                <a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#modalLogin" onclick="prepararLogin('coordinador')">
-                                    <i class="bi bi-box-arrow-in-right me-2 text-danger"></i><span>Iniciar sesión</span>
-                                </a>
-                            </li>
-                            <li><hr class="dropdown-divider"></li>
-                            <li>
-                                <a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#modalRecuperar">
-                                    <i class="bi bi-key-fill me-2 text-secondary"></i><span>Recuperar contraseña</span>
-                                </a>
-                            </li>
-                        </ul>
                     </li>
-                    <li class="nav-item dropdown">
-                        <button class="btn btn-light text-danger dropdown-toggle fw-bold" type="button" id="dropdownVoluntario" data-bs-toggle="dropdown" aria-expanded="false">
+                    <li class="nav-item">
+                        <button class="btn btn-light text-danger fw-bold" type="button" data-bs-toggle="modal" data-bs-target="#modalLogin" onclick="prepararLogin('voluntario')">
                             <i class="bi bi-emoji-smile-fill me-1"></i><span>Voluntario</span>
                         </button>
-                        <ul class="dropdown-menu dropdown-menu-end shadow" aria-labelledby="dropdownVoluntario">
-                            <li>
-                                <a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#modalLogin" onclick="prepararLogin('voluntario')">
-                                    <i class="bi bi-box-arrow-in-right me-2 text-danger"></i><span>Iniciar sesión</span>
-                                </a>
-                            </li>
-                            <li><hr class="dropdown-divider"></li>
-                            <li>
-                                <a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#modalRecuperar">
-                                    <i class="bi bi-key-fill me-2 text-secondary"></i><span>Recuperar contraseña</span>
-                                </a>
-                            </li>
-                        </ul>
                     </li>
                 </ul>
             </div>
@@ -227,6 +201,7 @@
                         </div>
                         <div id="login-mensaje" class="small mb-3" role="alert" aria-live="polite"></div>
                         <button type="submit" class="btn btn-danger w-100 fw-bold py-2" id="btn-submit-login">Entrar</button>
+                        <button type="button" class="btn btn-link w-100 mt-2" data-bs-dismiss="modal" data-bs-toggle="modal" data-bs-target="#modalRecuperar">¿Olvidaste tu contraseña?</button>
                     </form>
                 </div>
             </div>

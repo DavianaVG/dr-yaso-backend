@@ -5,15 +5,42 @@ let voluntarioEditandoId = null;
 let voluntariosCargados = [];
 let institucionesCargadas = [];
 let coordinadoresCargados = [];
+let historialVoluntarioSeleccionado = [];
+let trimestreHistorialVoluntario = Math.floor(new Date().getMonth() / 3);
+let anioHistorialVoluntario = new Date().getFullYear();
+let solicitudHistorialVoluntario = 0;
 
 document.addEventListener("DOMContentLoaded", () => {
+    if (
+        !localStorage.getItem("token")
+        || localStorage.getItem("role") !== "coordinador_general"
+    ) {
+        redirigirAlLogin();
+        return;
+    }
+
     document.getElementById("form-voluntario").addEventListener("submit", registrarVoluntario);
     document.getElementById("form-coordinador").addEventListener("submit", registrarCoordinador);
     document.getElementById("buscar-voluntario").addEventListener("input", renderizarVoluntarios);
+    document.getElementById("historial-voluntario-anterior").addEventListener(
+        "click",
+        () => cambiarTrimestreHistorialVoluntario(-1),
+    );
+    document.getElementById("historial-voluntario-siguiente").addEventListener(
+        "click",
+        () => cambiarTrimestreHistorialVoluntario(1),
+    );
+    const selectorAnioHistorial = document.getElementById("historial-voluntario-anio");
+    selectorAnioHistorial.addEventListener("change", () => {
+        anioHistorialVoluntario = Number(selectorAnioHistorial.value);
+        actualizarVistaTrimestreHistorialVoluntario();
+    });
+    llenarSelectorAnioHistorialVoluntario();
     document.addEventListener("dr-yaso-language-change", () => {
         cargarVoluntarios();
         cargarInstituciones();
         cargarCoordinadores();
+        actualizarVistaTrimestreHistorialVoluntario();
         document.getElementById("error-institucion").hidden = true;
     });
     const inputCedula = document.getElementById("input-cedula");
@@ -106,12 +133,27 @@ function obtenerEmailSesion() {
     }
 }
 
+function redirigirAlLogin() {
+    localStorage.removeItem("token");
+    localStorage.removeItem("role");
+    const loginUrl = new URL("index.html?action=login", window.location.href);
+    const enLogin = window.location.pathname === loginUrl.pathname
+        && new URLSearchParams(window.location.search).get("action") === "login";
+    if (!enLogin) {
+        window.location.replace(loginUrl.href);
+    }
+}
+
 async function obtenerDetalleError(response) {
     let data = {};
     try {
         data = await response.json();
     } catch {
         // La API puede responder con un cuerpo vacío.
+    }
+
+    if (response.status === 401) {
+        redirigirAlLogin();
     }
 
     if (Array.isArray(data.detail)) {
@@ -210,7 +252,22 @@ function renderizarVoluntarios() {
     const filas = voluntariosFiltrados.map((voluntario) => {
         const fila = document.createElement("tr");
         agregarCelda(fila, voluntario.cedula || "", "fw-semibold");
-        agregarCelda(fila, [voluntario.nombre, voluntario.apellido].filter(Boolean).join(" "));
+        const celdaNombre = document.createElement("td");
+        const botonHistorial = document.createElement("button");
+        const nombreCompleto = [voluntario.nombre, voluntario.apellido].filter(Boolean).join(" ");
+        botonHistorial.type = "button";
+        botonHistorial.className = "btn btn-link p-0 text-start fw-semibold";
+        botonHistorial.textContent = nombreCompleto;
+        botonHistorial.setAttribute(
+            "aria-label",
+            t("volunteers.historyOpen", { name: nombreCompleto }),
+        );
+        botonHistorial.addEventListener(
+            "click",
+            () => abrirHistorialVoluntario(voluntario.id),
+        );
+        celdaNombre.appendChild(botonHistorial);
+        fila.appendChild(celdaNombre);
         const clown = voluntario.stage_name?.trim();
         agregarCelda(fila, clown && clown !== "string" ? clown : t("volunteers.unassigned"));
         agregarCelda(fila, voluntario.telefono || "");
@@ -279,6 +336,86 @@ function renderizarVoluntarios() {
         : voluntariosCargados.length === 1
             ? t("volunteers.countOne")
             : t("volunteers.count", { count: voluntariosCargados.length });
+}
+
+async function abrirHistorialVoluntario(voluntarioId) {
+    const solicitud = ++solicitudHistorialVoluntario;
+    historialVoluntarioSeleccionado = [];
+    const ahora = new Date();
+    trimestreHistorialVoluntario = Math.floor(ahora.getMonth() / 3);
+    anioHistorialVoluntario = Math.max(2026, ahora.getFullYear());
+    document.getElementById("historial-voluntario-anio").value =
+        String(anioHistorialVoluntario);
+    const estado = document.getElementById("historial-voluntario-estado");
+    estado.className = "alert alert-info py-2";
+    estado.textContent = t("volunteers.historyLoading");
+    estado.hidden = false;
+    actualizarVistaTrimestreHistorialVoluntario();
+    bootstrap.Modal.getOrCreateInstance(
+        document.getElementById("modal-historial-voluntario"),
+    ).show();
+
+    try {
+        const response = await fetch(`${API_URL}/${voluntarioId}/estadisticas`, {
+            headers: obtenerHeadersAutorizacion(),
+        });
+        if (!response.ok) {
+            throw new Error(await obtenerDetalleError(response));
+        }
+
+        const data = await response.json();
+        if (!Array.isArray(data.visitas)) {
+            throw new Error(t("volunteers.historyError"));
+        }
+        if (solicitud !== solicitudHistorialVoluntario) return;
+        historialVoluntarioSeleccionado = data.visitas;
+        estado.hidden = true;
+        actualizarVistaTrimestreHistorialVoluntario();
+    } catch (error) {
+        if (solicitud !== solicitudHistorialVoluntario) return;
+        console.error("No se pudo cargar el historial del voluntario:", error);
+        estado.className = "alert alert-danger py-2";
+        estado.textContent = error.message || t("volunteers.historyError");
+        estado.hidden = false;
+        actualizarVistaTrimestreHistorialVoluntario();
+    }
+}
+
+function cambiarTrimestreHistorialVoluntario(direccion) {
+    trimestreHistorialVoluntario =
+        (trimestreHistorialVoluntario + direccion + 4) % 4;
+    actualizarVistaTrimestreHistorialVoluntario();
+}
+
+function llenarSelectorAnioHistorialVoluntario() {
+    const selector = document.getElementById("historial-voluntario-anio");
+    const anioActual = new Date().getFullYear();
+    const anioMaximo = Math.max(2026, anioActual) + 10;
+    const opciones = [];
+
+    for (let anio = 2026; anio <= anioMaximo; anio += 1) {
+        opciones.push(new Option(String(anio), String(anio)));
+    }
+    selector.replaceChildren(...opciones);
+    anioHistorialVoluntario = Math.max(2026, anioActual);
+    selector.value = String(anioHistorialVoluntario);
+}
+
+function actualizarVistaTrimestreHistorialVoluntario() {
+    const trimestreClave = `volunteers.quarter${trimestreHistorialVoluntario + 1}`;
+    document.getElementById("historial-voluntario-trimestre").textContent = t(trimestreClave);
+
+    const visitasTrimestre = historialVoluntarioSeleccionado.filter((visita) => {
+        const fecha = new Date(visita.fecha_hora);
+        return fecha.getFullYear() === anioHistorialVoluntario
+            && Math.floor(fecha.getMonth() / 3) === trimestreHistorialVoluntario;
+    });
+    document.getElementById("historial-voluntario-total").textContent =
+        String(visitasTrimestre.length);
+    document.getElementById("historial-voluntario-pasillero").textContent =
+        String(visitasTrimestre.filter((visita) => visita.rol === "Pasillero").length);
+    document.getElementById("historial-voluntario-voluntario").textContent =
+        String(visitasTrimestre.filter((visita) => visita.rol === "Voluntario").length);
 }
 
 async function cargarVoluntarios() {
@@ -608,7 +745,8 @@ function prepararEdicion(voluntario) {
     document.getElementById("input-stage-name").value = voluntario.stage_name || "";
     document.getElementById("input-telefono").value = voluntario.telefono || "";
     document.getElementById("input-email").value = voluntario.email || "";
-    document.getElementById("input-activo").checked = Boolean(voluntario.activo);
+    document.getElementById("input-activo").checked = Boolean(voluntario.activo)
+        && voluntario.estatus_operativo !== "Inactivo";
     document.getElementById("error-formulario").hidden = true;
     document.getElementById("titulo-modal-voluntario").innerHTML =
         `<i class="bi bi-pencil me-2" aria-hidden="true"></i>${t("volunteers.editFormTitle")}`;
@@ -656,6 +794,14 @@ async function registrarVoluntario(event) {
         } else {
             const creado = await response.json();
             document.getElementById("credencial-email").textContent = creado.email;
+            const descripcion = document.querySelector(
+                "#resultado-registro [data-i18n='volunteers.credentialsDescription']",
+            );
+            const claveDescripcion = creado.cuenta_asociada_a_coordinador === true
+                ? "volunteers.linkedCoordinatorDescription"
+                : "volunteers.credentialsDescription";
+            descripcion.dataset.i18n = claveDescripcion;
+            descripcion.textContent = t(claveDescripcion);
             document.getElementById("resultado-registro").hidden = false;
         }
         formulario.reset();

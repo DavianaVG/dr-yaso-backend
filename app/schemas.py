@@ -67,6 +67,10 @@ class VoluntarioResponse(VoluntarioBase):
     model_config = ConfigDict(from_attributes=True)
 
 
+class VoluntarioCreadoResponse(VoluntarioResponse):
+    cuenta_asociada_a_coordinador: bool
+
+
 class VoluntarioPerfilOut(BaseModel):
     id: int
     cedula: str
@@ -215,6 +219,7 @@ class JornadaCreate(BaseModel):
     fecha_hora: datetime | None = None
     lugar_id: int
     Pasillero_id: int | None = None
+    Pasillero_coordinador_id: int | None = None
     instrucciones_convocatoria: str | None = None
     instrucciones: str | None = None
 
@@ -222,6 +227,48 @@ class JornadaCreate(BaseModel):
     def validar_fecha_y_hora(self) -> "JornadaCreate":
         if self.fecha_hora is None and (self.fecha is None or self.hora is None):
             raise ValueError("Indique fecha_hora o ambos campos fecha y hora.")
+        return self
+
+
+class JornadaAsistenteHistoricoCreate(BaseModel):
+    nombre: str = Field(min_length=1, max_length=100)
+    apellido: str = Field(min_length=1, max_length=100)
+
+    @field_validator("nombre", "apellido")
+    @classmethod
+    def normalizar_nombre(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("El nombre y apellido del asistente son obligatorios.")
+        return value
+
+
+class JornadaHistoricaCreate(JornadaCreate):
+    Pasillero_id: int | None = Field(default=None, gt=0)
+    Pasillero_coordinador_id: int | None = Field(default=None, gt=0)
+    asistentes: list[JornadaAsistenteHistoricoCreate] = Field(
+        default_factory=list,
+        max_length=200,
+    )
+    pacientes_ninos: int = Field(default=0, ge=0)
+    pacientes_adultos: int = Field(default=0, ge=0)
+    acompanantes: int | None = Field(default=None, ge=0)
+    acompanantes_ninos: int = Field(default=0, ge=0)
+    acompanantes_adultos: int = Field(default=0, ge=0)
+    personal_medico: int = Field(default=0, ge=0)
+    personal_enfermeria: int = Field(default=0, ge=0)
+    personal_apoyo: int = Field(default=0, ge=0)
+    personal_limpieza: int = Field(default=0, ge=0)
+    personal_seguridad: int = Field(default=0, ge=0)
+    pisos_visitados: int | None = Field(default=None, ge=0)
+    emergencia_registrada: str | None = Field(default=None, max_length=2000)
+    observaciones: str | None = Field(default=None, max_length=10000)
+    observaciones_volcada: str | None = Field(default=None, max_length=10000)
+
+    @model_validator(mode="after")
+    def validar_pasillero(self) -> "JornadaHistoricaCreate":
+        if (self.Pasillero_id is None) == (self.Pasillero_coordinador_id is None):
+            raise ValueError("Indique un único pasillero voluntario o Coordinador General.")
         return self
 
 
@@ -240,6 +287,27 @@ class JornadaUpdate(BaseModel):
         if (self.fecha is None) != (self.hora is None):
             raise ValueError("Para cambiar la fecha indique ambos campos fecha y hora.")
         return self
+
+
+class JornadaPasilleroUpdate(BaseModel):
+    pasillero_id: int | None
+    pasillero_tipo: str | None = None
+
+
+class PasilleroOptionOut(BaseModel):
+    id: int
+    tipo: str
+    nombre: str
+    apellido: str
+    stage_name: str | None = None
+
+
+class JornadaAsistenteHistoricoOut(BaseModel):
+    id: int
+    nombre: str
+    apellido: str
+
+    model_config = ConfigDict(from_attributes=True)
 
 
 class AsistenciaItem(BaseModel):
@@ -273,6 +341,10 @@ class JornadaOut(BaseModel):
     fecha_hora: datetime
     lugar_id: int
     Pasillero_id: int | None = None
+    Pasillero_coordinador_id: int | None = None
+    pasillero_nombre: str | None = None
+    pasillero_apellido: str | None = None
+    pasillero_alias: str | None = None
     estado: EstadoJornada
     instrucciones_convocatoria: str | None = None
     instrucciones: str | None = None
@@ -282,15 +354,29 @@ class JornadaOut(BaseModel):
     pacientes_ninos: int = 0
     pacientes_adultos: int = 0
     acompanantes: int = 0
+    acompanantes_ninos: int = 0
+    acompanantes_adultos: int = 0
     personal_medico: int = 0
+    personal_enfermeria: int = 0
     personal_apoyo: int = 0
+    personal_limpieza: int = 0
+    personal_seguridad: int = 0
     pisos_visitados: int | None = None
     emergencia_registrada: str | None = None
     observaciones: str | None = None
+    observaciones_volcada: str | None = None
     observaciones_cierre: str | None = None
     cerrada_el: datetime | None = None
+    asistentes_historicos: list[JornadaAsistenteHistoricoOut] = Field(
+        default_factory=list,
+    )
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class JornadaActualizacionOut(JornadaOut):
+    destinatarios_notificacion: int = 0
+    errores_notificacion: int | None = None
 
 
 class JornadaConvocatoriaOut(BaseModel):

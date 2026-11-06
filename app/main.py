@@ -1,18 +1,34 @@
 import secrets
 from pathlib import Path
+
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    FastAPI,
+    Form,
+    HTTPException,
+    status,
+)
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.security import OAuth2PasswordRequestForm
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError
-from fastapi.security import OAuth2PasswordRequestForm
-from fastapi import APIRouter, BackgroundTasks, Depends, FastAPI, Form, HTTPException, status
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
-from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
 
 from app import database, dependencies, email_service, models, schemas
-from app.volunteer_notifications import email_apto_para_notificacion
-from app.routers import auth, coordinadores, instituciones, jornadas, voluntarios, reportes
+from app.routers import (
+    auth,
+    coordinadores,
+    instituciones,
+    jornadas,
+    reportes,
+    voluntarios,
+)
 from app.security import create_access_token, get_password_hash, verify_password
+from app.volunteer_notifications import email_apto_para_notificacion
 
 # 3. Crear las tablas en la base de datos
 models.Base.metadata.create_all(bind=database.engine)
@@ -20,16 +36,31 @@ database.ensure_schema()
 
 # 2. Instanciar la aplicación principal
 app = FastAPI(
-    title="API Dr. Yaso - Sede Los Teques",
+    title="API Doctor Yaso - Sede Los Teques",
     description="Sistema automatizado para la gestión operativa e impacto social",
     version="1.0.0",
 )
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
 
 
+@app.get("/", include_in_schema=False)
+def mostrar_inicio() -> FileResponse:
+    return FileResponse(FRONTEND_DIR / "index.html")
+
+
 @app.get("/convocatorias", include_in_schema=False)
 def mostrar_convocatorias() -> FileResponse:
     return FileResponse(FRONTEND_DIR / "convocatorias.html")
+
+
+@app.get("/visitas.html", include_in_schema=False)
+@app.get("/frontend/visitas.html", include_in_schema=False)
+def redirigir_historico_anterior() -> RedirectResponse:
+    return RedirectResponse(
+        "/historico.html",
+        status_code=status.HTTP_307_TEMPORARY_REDIRECT,
+    )
+
 
 # 3. Configurar CORS
 app.add_middleware(
@@ -46,7 +77,7 @@ router = APIRouter(prefix="/api")
 
 @router.get("/")
 def read_root():
-    return {"mensaje": "API de Dr. Yaso funcionando correctamente"}
+    return {"mensaje": "API de Doctor Yaso funcionando correctamente"}
 
 
 @router.get("/voluntarios", response_model=list[schemas.VoluntarioResponse])
@@ -66,12 +97,11 @@ def obtener_voluntarios(
 
 @router.post(
     "/voluntarios",
-    response_model=schemas.VoluntarioResponse,
+    response_model=schemas.VoluntarioCreadoResponse,
     status_code=status.HTTP_201_CREATED,
 )
 def crear_voluntario(
     voluntario: schemas.VoluntarioCreate,
-    background_tasks: BackgroundTasks,
     db: Session = Depends(database.get_db),
     current_user: models.User = Depends(dependencies.require_coordinador_general),
 ):
@@ -84,40 +114,61 @@ def crear_voluntario(
         func.lower(models.User.email) == str(voluntario.email).lower()
     ).first()
 
-    if voluntario_existente or usuario_existente:
+    if voluntario_existente:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Ya existe un voluntario con esa cédula, correo o teléfono",
         )
 
-    nuevo_usuario = models.User(
-        email=str(voluntario.email),
-        hashed_password=get_password_hash(secrets.token_urlsafe(32)),
-        nombre=voluntario.nombre,
-        apellido=voluntario.apellido,
-        role=models.UserRole.VOLUNTARIO,
-        is_active=False,
-    )
-    db.add(nuevo_usuario)
+    if usuario_existente and usuario_existente.role != models.UserRole.COORDINADOR_GENERAL:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Ya existe un usuario con ese correo electrónico.",
+        )
+    if usuario_existente and db.query(models.Voluntario).filter(
+        models.Voluntario.user_id == usuario_existente.id
+    ).first():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Ese Coordinador General ya tiene un perfil de voluntario vinculado.",
+        )
 
     try:
-        db.flush()
+        if usuario_existente is None:
+            usuario_existente = models.User(
+                email=str(voluntario.email),
+                hashed_password=get_password_hash(secrets.token_urlsafe(32)),
+                nombre=voluntario.nombre,
+                apellido=voluntario.apellido,
+                role=models.UserRole.VOLUNTARIO,
+                is_active=False,
+            )
+            db.add(usuario_existente)
+            db.flush()
+
+        estatus_operativo = models.EstatusOperativo.PENDIENTE
+        if usuario_existente.role == models.UserRole.COORDINADOR_GENERAL:
+            estatus_operativo = (
+                models.EstatusOperativo.ACTIVO
+                if voluntario.activo and usuario_existente.is_active
+                else models.EstatusOperativo.INACTIVO
+                if not voluntario.activo
+                else models.EstatusOperativo.PENDIENTE
+            )
         nuevo_voluntario = models.Voluntario(
-            user_id=nuevo_usuario.id,
-            estatus_operativo=models.EstatusOperativo.PENDIENTE,
+            user_id=usuario_existente.id,
+            estatus_operativo=estatus_operativo,
             **voluntario.model_dump(),
         )
         db.add(nuevo_voluntario)
         db.flush()
-        token_verificacion = auth.crear_token_establecer_contrasena(nuevo_usuario)
-        url_confirmacion = auth.crear_url_establecer_contrasena(token_verificacion)
-        background_tasks.add_task(
-            email_service.enviar_correo_verificacion,
-            destinatario=nuevo_voluntario.email,
-            nombre=nuevo_voluntario.nombre,
-            url_confirmacion=url_confirmacion,
-            establecer_contrasena=True,
-        )
+        if usuario_existente.role == models.UserRole.VOLUNTARIO:
+            token_verificacion = auth.crear_token_establecer_contrasena(
+                usuario_existente
+            )
+            url_confirmacion = auth.crear_url_establecer_contrasena(
+                token_verificacion
+            )
         db.commit()
         db.refresh(nuevo_voluntario)
     except IntegrityError:
@@ -127,13 +178,34 @@ def crear_voluntario(
             detail="Ya existe un usuario o voluntario con esos datos",
         )
 
-    return nuevo_voluntario
+    if usuario_existente.role == models.UserRole.VOLUNTARIO:
+        try:
+            email_service.enviar_correo_verificacion(
+                destinatario=nuevo_voluntario.email,
+                nombre=nuevo_voluntario.nombre,
+                url_confirmacion=url_confirmacion,
+                establecer_contrasena=True,
+            )
+        except email_service.EmailDeliveryError as error:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=(
+                    "El voluntario quedó registrado, pero no se pudo confirmar "
+                    "el envío del correo. No lo registres de nuevo; revisa el "
+                    "log del servidor y vuelve a enviar el enlace."
+                ),
+            ) from error
+
+    respuesta = schemas.VoluntarioResponse.model_validate(nuevo_voluntario).model_dump()
+    respuesta["cuenta_asociada_a_coordinador"] = (
+        usuario_existente.role == models.UserRole.COORDINADOR_GENERAL
+    )
+    return respuesta
 
 
 @router.post("/voluntarios/{voluntario_id}/reenviar-enlace-contrasena")
 def reenviar_enlace_establecer_contrasena(
     voluntario_id: int,
-    background_tasks: BackgroundTasks,
     db: Session = Depends(database.get_db),
     current_user: models.User = Depends(dependencies.require_coordinador_general),
 ):
@@ -162,14 +234,23 @@ def reenviar_enlace_establecer_contrasena(
 
     token = auth.crear_token_establecer_contrasena(usuario)
     url_confirmacion = auth.crear_url_establecer_contrasena(token)
+    try:
+        email_service.enviar_correo_verificacion(
+            destinatario=voluntario.email,
+            nombre=voluntario.nombre,
+            url_confirmacion=url_confirmacion,
+            establecer_contrasena=True,
+        )
+    except email_service.EmailDeliveryError as error:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=(
+                "No se pudo confirmar el envío del enlace. Revisa el log del "
+                "servidor y la configuración SMTP."
+            ),
+        ) from error
     db.commit()
-    background_tasks.add_task(
-        email_service.enviar_correo_verificacion,
-        destinatario=voluntario.email,
-        nombre=voluntario.nombre,
-        url_confirmacion=url_confirmacion,
-        establecer_contrasena=True,
-    )
     return {"message": "Se envió un nuevo enlace para crear la contraseña."}
 
 
@@ -187,14 +268,22 @@ def actualizar_voluntario(
         raise HTTPException(status_code=404, detail="Voluntario no encontrado")
 
     valores = datos.model_dump()
+    email_actualizado = (
+        str(valores["email"]).lower() != voluntario_db.email.lower()
+    )
+    criterios_duplicados = [
+        models.Voluntario.cedula == valores["cedula"],
+        models.Voluntario.telefono == valores["telefono"],
+    ]
+    if email_actualizado:
+        criterios_duplicados.append(
+            func.lower(models.Voluntario.email)
+            == str(valores["email"]).lower()
+        )
+
     otro_voluntario = db.query(models.Voluntario).filter(
         models.Voluntario.id != voluntario_id,
-        or_(
-            models.Voluntario.cedula == valores["cedula"],
-            func.lower(models.Voluntario.email)
-            == str(valores["email"]).lower(),
-            models.Voluntario.telefono == valores["telefono"],
-        ),
+        or_(*criterios_duplicados),
     ).first()
     if otro_voluntario:
         raise HTTPException(
@@ -202,41 +291,86 @@ def actualizar_voluntario(
             detail="Ya existe otro voluntario con esa cédula, correo o teléfono.",
         )
 
-    otro_usuario = db.query(models.User).filter(
-        func.lower(models.User.email) == str(valores["email"]).lower(),
-        models.User.id != (voluntario_db.user_id or -1),
-    ).first()
-    if otro_usuario:
+    usuario_vinculado = None
+    if voluntario_db.user_id is not None:
+        usuario_vinculado = db.query(models.User).filter(
+            models.User.id == voluntario_db.user_id
+        ).first()
+    if (
+        usuario_vinculado
+        and usuario_vinculado.role == models.UserRole.COORDINADOR_GENERAL
+        and email_actualizado
+    ):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Ya existe un usuario con ese correo electrónico.",
+            detail="El correo del perfil de voluntario vinculado al CG no se puede cambiar desde aquí.",
         )
 
-    email_actualizado = (
-        str(valores["email"]).lower() != voluntario_db.email.lower()
+    usuario_correo = db.query(models.User).filter(
+        func.lower(models.User.email) == str(valores["email"]).lower()
+    ).first()
+    vincular_coordinador = (
+        usuario_correo is not None
+        and usuario_correo.role == models.UserRole.COORDINADOR_GENERAL
+        and usuario_correo.id != voluntario_db.user_id
     )
+    if usuario_correo and usuario_correo.id != voluntario_db.user_id:
+        if not vincular_coordinador:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Ya existe un usuario con ese correo electrónico.",
+            )
+        if usuario_vinculado is not None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Este voluntario ya tiene otra cuenta vinculada y no se puede reemplazar automáticamente.",
+            )
+        if db.query(models.Voluntario).filter(
+            models.Voluntario.user_id == usuario_correo.id
+        ).first():
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Ese Coordinador General ya tiene un perfil de voluntario vinculado.",
+            )
+
     try:
         for clave, valor in valores.items():
             setattr(voluntario_db, clave, valor)
 
-        usuario = None
-        if voluntario_db.user_id is not None:
-            usuario = db.query(models.User).filter(
-                models.User.id == voluntario_db.user_id
-            ).first()
-            if usuario:
-                usuario.email = str(valores["email"])
-                usuario.nombre = valores["nombre"]
-                usuario.apellido = valores["apellido"]
-                if email_actualizado:
-                    usuario.is_active = False
-                    voluntario_db.estatus_operativo = models.EstatusOperativo.PENDIENTE
+        usuario = usuario_vinculado
+        crear_cuenta_para_cambio_correo = False
+        if vincular_coordinador and usuario_correo:
+            usuario = usuario_correo
+            voluntario_db.user_id = usuario.id
+        elif usuario is None and email_actualizado and datos.activo:
+            usuario = models.User(
+                email=str(valores["email"]),
+                hashed_password=get_password_hash(secrets.token_urlsafe(32)),
+                nombre=valores["nombre"],
+                apellido=valores["apellido"],
+                role=models.UserRole.VOLUNTARIO,
+                is_active=False,
+            )
+            db.add(usuario)
+            db.flush()
+            voluntario_db.user_id = usuario.id
+            crear_cuenta_para_cambio_correo = True
+
+        if usuario and usuario.role == models.UserRole.VOLUNTARIO:
+            usuario.email = str(valores["email"])
+            usuario.nombre = valores["nombre"]
+            usuario.apellido = valores["apellido"]
+            if email_actualizado:
+                usuario.is_active = False
+                voluntario_db.estatus_operativo = models.EstatusOperativo.PENDIENTE
 
         if not datos.activo:
             voluntario_db.estatus_operativo = models.EstatusOperativo.INACTIVO
-        elif usuario and usuario.is_active:
+        elif email_actualizado and usuario and usuario.role == models.UserRole.VOLUNTARIO:
+            voluntario_db.estatus_operativo = models.EstatusOperativo.PENDIENTE
+        elif usuario is None or usuario.is_active:
             voluntario_db.estatus_operativo = models.EstatusOperativo.ACTIVO
-        elif usuario and voluntario_db.estatus_operativo != models.EstatusOperativo.INACTIVO:
+        else:
             voluntario_db.estatus_operativo = models.EstatusOperativo.PENDIENTE
 
         db.commit()
@@ -248,16 +382,28 @@ def actualizar_voluntario(
         )
 
     db.refresh(voluntario_db)
-    if email_actualizado and usuario:
-        token_verificacion = auth.crear_token_verificacion_correo(
-            usuario,
-        )
+    if (
+        email_actualizado
+        and usuario
+        and usuario.role == models.UserRole.VOLUNTARIO
+    ):
+        if crear_cuenta_para_cambio_correo:
+            token_verificacion = auth.crear_token_establecer_contrasena(usuario)
+            url_confirmacion = auth.crear_url_establecer_contrasena(
+                token_verificacion
+            )
+        else:
+            token_verificacion = auth.crear_token_verificacion_correo(usuario)
+            url_confirmacion = auth.crear_url_confirmacion_correo(
+                token_verificacion
+            )
         db.commit()
         background_tasks.add_task(
             email_service.enviar_correo_verificacion,
             destinatario=usuario.email,
             nombre=usuario.nombre or usuario.email,
-            url_confirmacion=auth.crear_url_confirmacion_correo(token_verificacion),
+            url_confirmacion=url_confirmacion,
+            establecer_contrasena=crear_cuenta_para_cambio_correo,
         )
     return voluntario_db
 
@@ -278,9 +424,11 @@ def eliminar_voluntario(
         db.delete(voluntario_db)
         db.flush()
         if user_id is not None:
-            db.query(models.User).filter(models.User.id == user_id).delete(
-                synchronize_session=False
-            )
+            usuario = db.query(models.User).filter(
+                models.User.id == user_id
+            ).first()
+            if usuario and usuario.role == models.UserRole.VOLUNTARIO:
+                db.delete(usuario)
         db.commit()
     except Exception:
         db.rollback()
@@ -433,6 +581,20 @@ def login(
         "access_token": access_token,
         "token_type": "bearer",
         "role": user.role,
+    }
+
+
+@router.post("/auth/refresh", response_model=schemas.Token)
+def refrescar_sesion(
+    current_user: models.User = Depends(dependencies.get_current_user),
+):
+    access_token = create_access_token(
+        data={"sub": current_user.email, "role": current_user.role.value}
+    )
+    return {
+        "access_token": access_token,
+        "token_type": "bearer",
+        "role": current_user.role,
     }
 
 

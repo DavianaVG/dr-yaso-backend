@@ -3,11 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title data-i18n="volunteers.pageTitle">Dr. Yaso - Gestión de voluntarios</title>
+    <title data-i18n="volunteers.pageTitle">Doctor Yaso - Gestión de voluntarios</title>
     <!-- Bootstrap 5 CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
-    <link href="css/site.css" rel="stylesheet">
+    <link href="css/site.css?v=20261024-volunteer-name-links" rel="stylesheet">
 </head>
 <body class="bg-light">
     <nav class="navbar navbar-expand-lg navbar-dark bg-danger mb-4">
@@ -19,8 +19,10 @@
             <div class="navbar-nav ms-auto">
                 <a class="nav-link" href="index.html" data-i18n="nav.home">Inicio</a>
                 <a class="nav-link active" href="voluntarios.html" aria-current="page" data-i18n="nav.volunteers">Voluntarios</a>
+                <a class="nav-link" href="convocatorias.html#perfil-voluntario" data-i18n="volunteerPortal.profileNav">Mi perfil</a>
                 <a class="nav-link" href="jornadas-admin.html" data-i18n="nav.journeyManagement">Convocatorias</a>
-                <a class="nav-link" href="visitas.html" data-i18n="nav.visits">Visitas</a>
+                <a class="nav-link" href="pasillero.html" data-i18n="nav.pasilleroControl">Control de jornada</a>
+                <a class="nav-link" href="historico.html" data-i18n="nav_historico">Histórico</a>
                 <button class="btn btn-outline-light btn-sm ms-2" id="language-toggle" type="button" aria-label="English">English</button>
             </div>
         </div>
@@ -129,7 +131,7 @@
                     </div>
                 </div>
                 <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
+                    <table class="table table-hover align-middle mb-0 tabla-voluntarios">
                         <thead class="table-light">
                             <tr>
                                 <th scope="col" data-i18n="volunteers.id">Cédula</th>
@@ -149,6 +151,50 @@
             </div>
         </section>
     </main>
+
+    <div class="modal fade" id="modal-historial-voluntario" tabindex="-1" aria-labelledby="titulo-historial-voluntario" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header bg-danger text-white">
+                    <h2 class="modal-title h5 fw-bold" id="titulo-historial-voluntario" data-i18n="volunteers.historyTitle">Historial de asistencias</h2>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar" data-i18n-aria-label="common.close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="historial-voluntario-anio" class="form-label fw-semibold" data-i18n="volunteers.historyYear">Año</label>
+                        <select id="historial-voluntario-anio" class="form-select" data-i18n-aria-label="volunteers.historyYear">
+                        </select>
+                    </div>
+                    <div class="d-flex justify-content-center align-items-center gap-3 mb-4">
+                        <button id="historial-voluntario-anterior" class="btn btn-outline-secondary btn-sm" type="button" aria-label="Trimestre anterior" data-i18n-aria-label="volunteers.previousQuarter">&lt;</button>
+                        <h3 id="historial-voluntario-trimestre" class="h6 fw-bold mb-0" aria-live="polite"></h3>
+                        <button id="historial-voluntario-siguiente" class="btn btn-outline-secondary btn-sm" type="button" aria-label="Trimestre siguiente" data-i18n-aria-label="volunteers.nextQuarter">&gt;</button>
+                    </div>
+                    <div id="historial-voluntario-estado" class="alert alert-info py-2" role="status" aria-live="polite" hidden></div>
+                    <div class="row g-3 text-center">
+                        <div class="col-12">
+                            <div class="border rounded p-3">
+                                <div class="small text-muted" data-i18n="volunteers.historyTotal">Total de visitas</div>
+                                <div id="historial-voluntario-total" class="fs-4 fw-bold">0</div>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="border rounded p-3 h-100">
+                                <div class="small text-muted" data-i18n="volunteers.historyLead">Como pasillero</div>
+                                <div id="historial-voluntario-pasillero" class="fs-4 fw-bold">0</div>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="border rounded p-3 h-100">
+                                <div class="small text-muted" data-i18n="volunteers.historyVolunteer">Como voluntario</div>
+                                <div id="historial-voluntario-voluntario" class="fs-4 fw-bold">0</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <div class="modal fade" id="modal-voluntario" tabindex="-1" aria-labelledby="titulo-modal-voluntario" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
@@ -178,7 +224,7 @@
                         </div>
                         <div class="mt-3 mb-3">
                             <label for="input-stage-name" class="form-label"><span data-i18n="volunteers.stageName">Nombre clown</span> <span class="text-muted" data-i18n="institutions.optional">(opcional)</span></label>
-                            <input type="text" class="form-control" id="input-stage-name" placeholder="Ej: Dr. Sonrisa" data-i18n-placeholder="volunteers.stageNamePlaceholder">
+                            <input type="text" class="form-control" id="input-stage-name" placeholder="Ej: Sonrisa" data-i18n-placeholder="volunteers.stageNamePlaceholder">
                         </div>
                         <div class="mb-3">
                             <label for="input-telefono" class="form-label" data-i18n="volunteers.phoneLabel">Teléfono</label>
@@ -247,7 +293,7 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="js/i18n.js"></script>
-    <script src="js/voluntarios.js"></script>
+    <script src="js/i18n.js?v=20261106-pasillero-control"></script>
+    <script src="js/voluntarios.js?v=20261104-cg-volunteer-link"></script>
 </body>
 </html>

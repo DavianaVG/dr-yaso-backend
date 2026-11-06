@@ -16,6 +16,7 @@
                 <span class="site-brand-location">- Los Teques</span>
             </a>
             <div class="navbar-nav ms-auto align-items-lg-center">
+                <a id="nav-voluntarios-cg" class="nav-link" href="voluntarios.html" data-i18n="nav.volunteers" hidden>Voluntarios</a>
                 <a class="nav-link active" href="#perfil-voluntario" aria-current="page" data-i18n="volunteerPortal.profileNav">Mi perfil</a>
                 <button class="btn btn-outline-light btn-sm ms-lg-2" id="language-toggle" type="button" aria-label="English">English</button>
             </div>
@@ -51,7 +52,7 @@
         <section id="historial-voluntario" class="card border-0 shadow-sm mb-4" aria-labelledby="historial-titulo">
             <div class="card-body p-4">
                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                    <h2 id="historial-titulo" class="h4 fw-bold mb-0" data-i18n="volunteerPortal.historyTitle">Mi Historial de Jornadas</h2>
+                    <h2 id="historial-titulo" class="h4 fw-bold mb-0" data-i18n="volunteerPortal.historyTitle">Historial de asistencias</h2>
                     <div id="acciones-exportar-historial" class="d-flex gap-2" hidden>
                         <button id="btn-exportar-historial-pdf" class="btn btn-outline-danger btn-sm" type="button">
                             <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>
@@ -65,6 +66,33 @@
                 </div>
                 <div id="estado-exportacion-historial" class="alert py-2" role="status" aria-live="polite" hidden></div>
                 <div id="estado-historial" class="alert alert-info py-2" role="status" aria-live="polite"></div>
+                <div id="resumen-trimestral-historial" hidden>
+                    <div class="d-flex justify-content-center align-items-center gap-3 mb-3">
+                        <button id="historial-trimestre-anterior" class="btn btn-outline-secondary btn-sm" type="button" aria-label="Trimestre anterior" data-i18n-aria-label="volunteerPortal.previousQuarter">&lt;</button>
+                        <h3 id="historial-trimestre-titulo" class="h6 fw-bold mb-0" aria-live="polite"></h3>
+                        <button id="historial-trimestre-siguiente" class="btn btn-outline-secondary btn-sm" type="button" aria-label="Trimestre siguiente" data-i18n-aria-label="volunteerPortal.nextQuarter">&gt;</button>
+                    </div>
+                    <div class="row g-3 mb-4 text-center">
+                        <div class="col-12 col-md-4">
+                            <div class="border rounded p-3 h-100">
+                                <div class="small text-muted" data-i18n="volunteerPortal.totalVisits">Total de visitas</div>
+                                <div id="historial-total-visitas" class="fs-4 fw-bold">0</div>
+                            </div>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <div class="border rounded p-3 h-100">
+                                <div class="small text-muted" data-i18n="volunteerPortal.leadVisits">Visitas como pasillero</div>
+                                <div id="historial-visitas-pasillero" class="fs-4 fw-bold">0</div>
+                            </div>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <div class="border rounded p-3 h-100">
+                                <div class="small text-muted" data-i18n="volunteerPortal.volunteerVisits">Visitas como voluntario</div>
+                                <div id="historial-visitas-voluntario" class="fs-4 fw-bold">0</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
                 <div class="table-responsive">
                     <table id="tabla-historial" class="table table-striped align-middle mb-0" hidden>
                         <thead>
@@ -87,13 +115,25 @@
                 <p class="text-muted mb-0" data-i18n="convocations.subtitle">Consulta las jornadas y confirma tu participación.</p>
             </div>
             <div class="d-flex gap-2">
-                <a class="btn btn-outline-danger" id="acceso-panel-pasillero" href="pasillero.html" hidden data-i18n="lead.nav">Control de visita</a>
+                <button class="btn btn-outline-danger" id="acceso-panel-pasillero" type="button" aria-expanded="false" aria-controls="panel-control-pasillero" hidden data-i18n="lead.nav">Control de visita</button>
                 <button class="btn btn-outline-danger" id="btn-recargar-convocatorias" type="button">
                     <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>
                     <span data-i18n="convocations.refresh">Actualizar</span>
                 </button>
             </div>
         </div>
+
+        <section id="panel-control-pasillero" class="mb-4" hidden>
+            <iframe
+                id="iframe-panel-pasillero"
+                class="w-100 border-0 rounded"
+                title="Control de visita"
+                data-i18n-title="lead.pageTitle"
+                data-src="pasillero.html"
+                loading="lazy"
+                style="height: min(80vh, 1000px); min-height: 650px;"
+            ></iframe>
+        </section>
 
         <div id="estado-convocatorias" class="alert alert-info" role="status" aria-live="polite" data-i18n="convocations.loading">
             Cargando convocatorias...
@@ -102,6 +142,6 @@
     </main>
 
     <script src="js/i18n.js"></script>
-    <script src="js/convocatorias.js?v=20261024-historial-rol"></script>
+    <script src="js/convocatorias.js?v=20261106-nav-voluntarios-cg"></script>
 </body>
 </html>

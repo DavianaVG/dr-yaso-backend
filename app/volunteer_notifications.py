@@ -26,7 +26,10 @@ def obtener_voluntarios_notificables(
         query = query.join(
             models.JornadaAsistencia,
             models.JornadaAsistencia.voluntario_id == models.Voluntario.id,
-        ).filter(models.JornadaAsistencia.jornada_id == jornada_id)
+        ).filter(
+            models.JornadaAsistencia.jornada_id == jornada_id,
+            models.JornadaAsistencia.asistio.is_(True),
+        )
 
     return [
         voluntario

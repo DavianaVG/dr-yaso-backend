@@ -1,12 +1,16 @@
 const ADMIN_API_URL = "/api";
 let institucionesJornada = [];
-let voluntariosJornada = [];
+let pasillerosJornada = [];
 let jornadasAdmin = [];
+let jornadaIdPorPosponer = null;
 
 document.addEventListener("DOMContentLoaded", () => {
     if (!verificarAccesoCoordinador()) return;
 
     document.getElementById("form-jornada").addEventListener("submit", crearJornada);
+    document.getElementById("form-importar-jornadas").addEventListener("submit", importarJornadas);
+    document.getElementById("form-posponer-jornada").addEventListener("submit", confirmarPosponerJornada);
+    document.getElementById("jornada-pasillero-busqueda").addEventListener("input", filtrarPasilleros);
     document.addEventListener("dr-yaso-language-change", actualizarInterfazIdioma);
     cargarDatosFormulario();
 });
@@ -62,14 +66,14 @@ function mostrarMensaje(texto, tipo = "info") {
 async function cargarDatosFormulario() {
     const headers = obtenerHeadersCoordinador();
     try {
-        const [institucionesResponse, voluntariosResponse, jornadasResponse] = await Promise.all([
+        const [institucionesResponse, pasillerosResponse, jornadasResponse] = await Promise.all([
             fetch(`${ADMIN_API_URL}/instituciones/`, { headers }),
-            fetch(`${ADMIN_API_URL}/voluntarios`, { headers }),
+            fetch(`${ADMIN_API_URL}/jornadas/pasilleros-disponibles`, { headers }),
             fetch(`${ADMIN_API_URL}/jornadas/`, { headers }),
         ]);
-        [institucionesJornada, voluntariosJornada, jornadasAdmin] = await Promise.all([
+        [institucionesJornada, pasillerosJornada, jornadasAdmin] = await Promise.all([
             leerRespuesta(institucionesResponse),
-            leerRespuesta(voluntariosResponse),
+            leerRespuesta(pasillerosResponse),
             leerRespuesta(jornadasResponse),
         ]);
         llenarSelectores();
@@ -93,28 +97,57 @@ function llenarSelectores() {
     institucionesJornada.filter((item) => item.is_active).forEach((institucion) => {
         selectorInstitucion.add(new Option(institucion.nombre_lugar, institucion.id));
     });
-    voluntariosJornada.filter(
-        (item) => item.activo && item.estatus_operativo === "Activo" && item.user_id !== null
-    ).forEach((voluntario) => {
-        const nombre = [voluntario.nombre, voluntario.apellido].filter(Boolean).join(" ");
-        selectorPasillero.add(new Option(nombre, voluntario.id));
+    pasillerosJornada.forEach((pasillero) => {
+        const nombre = [pasillero.nombre, pasillero.apellido].filter(Boolean).join(" ");
+        const etiqueta = pasillero.tipo === "coordinador_general"
+            ? `${nombre} (${t("historico.coordinatorRole")})`
+            : nombre;
+        selectorPasillero.add(new Option(etiqueta, `${pasillero.tipo}:${pasillero.id}`));
     });
     selectorInstitucion.value = institucionSeleccionada;
     selectorPasillero.value = pasilleroSeleccionado;
+    if (document.getElementById("jornada-pasillero-busqueda").value) {
+        filtrarPasilleros();
+    }
+}
+
+function filtrarPasilleros() {
+    const busqueda = document.getElementById("jornada-pasillero-busqueda")
+        .value.toLowerCase().trim();
+    const selectorPasillero = document.getElementById("jornada-pasillero");
+    let primeraCoincidencia = null;
+
+    Array.from(selectorPasillero.options).forEach((opcion) => {
+        if (!opcion.value) {
+            opcion.hidden = false;
+            return;
+        }
+
+        const coincide = opcion.textContent.toLowerCase().includes(busqueda);
+        opcion.hidden = !coincide;
+        if (coincide && !primeraCoincidencia) {
+            primeraCoincidencia = opcion;
+        }
+    });
+
+    if (busqueda && primeraCoincidencia) {
+        selectorPasillero.value = primeraCoincidencia.value;
+        selectorPasillero.dispatchEvent(new Event("change", { bubbles: true }));
+    } else if (!busqueda) {
+        selectorPasillero.value = "";
+        selectorPasillero.dispatchEvent(new Event("change", { bubbles: true }));
+    }
 }
 
 function habilitarFormulario() {
-    const hayCatalogos = institucionesJornada.some((item) => item.is_active)
-        && voluntariosJornada.some(
-            (item) => item.activo && item.estatus_operativo === "Activo" && item.user_id !== null
-        );
+    const hayInstitucionesActivas = institucionesJornada.some((item) => item.is_active);
     ["jornada-institucion", "jornada-fecha-hora", "jornada-pasillero", "jornada-instrucciones"]
         .forEach((id) => {
-            document.getElementById(id).disabled = !hayCatalogos;
+            document.getElementById(id).disabled = !hayInstitucionesActivas;
         });
-    document.getElementById("btn-crear-jornada").disabled = !hayCatalogos;
+    document.getElementById("btn-crear-jornada").disabled = !hayInstitucionesActivas;
 
-    if (!hayCatalogos) {
+    if (!hayInstitucionesActivas) {
         mostrarMensaje(t("journeys.catalogEmpty"), "warning");
     }
 }
@@ -144,7 +177,9 @@ async function crearJornada(event) {
             body: JSON.stringify({
                 fecha_hora: document.getElementById("jornada-fecha-hora").value,
                 lugar_id: Number(document.getElementById("jornada-institucion").value),
-                Pasillero_id: Number(document.getElementById("jornada-pasillero").value),
+                ...construirReferenciaPasillero(
+                    document.getElementById("jornada-pasillero").value,
+                ),
                 instrucciones_convocatoria:
                     document.getElementById("jornada-instrucciones").value.trim() || null,
             }),
@@ -159,6 +194,83 @@ async function crearJornada(event) {
     } finally {
         boton.disabled = false;
         textoBoton.textContent = t("journeys.create");
+    }
+}
+
+function construirReferenciaPasillero(valorSeleccionado) {
+    if (!valorSeleccionado) {
+        return { Pasillero_id: null, Pasillero_coordinador_id: null };
+    }
+    const [tipo, id] = valorSeleccionado.split(":");
+    return tipo === "coordinador_general"
+        ? { Pasillero_id: null, Pasillero_coordinador_id: Number(id) }
+        : { Pasillero_id: Number(id), Pasillero_coordinador_id: null };
+}
+
+async function importarJornadas(event) {
+    event.preventDefault();
+    const archivo = document.getElementById("archivo-importar-jornadas").files[0];
+    if (!archivo) return;
+
+    const boton = document.getElementById("btn-importar-jornadas");
+    const textoBoton = boton.querySelector("span");
+    const resultado = document.getElementById("resultado-importar-jornadas");
+    const resumen = document.getElementById("resumen-importar-jornadas");
+    const errores = document.getElementById("errores-importar-jornadas");
+    boton.disabled = true;
+    textoBoton.textContent = t("journeys.importing");
+    resultado.hidden = true;
+    errores.replaceChildren();
+
+    try {
+        const formulario = new FormData();
+        formulario.append("archivo", archivo);
+        const response = await fetch(`${ADMIN_API_URL}/jornadas/importar`, {
+            method: "POST",
+            headers: {
+                Authorization: `Bearer ${localStorage.getItem("token")}`,
+                "ngrok-skip-browser-warning": "69420",
+            },
+            body: formulario,
+        });
+        const importacion = await leerRespuesta(response);
+        if (!Number.isInteger(importacion.importadas) || !Array.isArray(importacion.errores)) {
+            throw new Error(t("journeys.importRequestError"));
+        }
+
+        resumen.textContent = importacion.errores.length
+            ? t("journeys.importResultErrors", {
+                count: importacion.importadas,
+                errors: importacion.errores.length,
+            })
+            : t("journeys.importResult", { count: importacion.importadas });
+        importacion.errores.forEach((errorFila) => {
+            const elemento = document.createElement("li");
+            elemento.textContent = t("journeys.importRowError", {
+                row: errorFila.fila,
+                error: errorFila.error,
+            });
+            errores.appendChild(elemento);
+        });
+        resultado.className = `alert mt-3 ${importacion.errores.length ? "alert-warning" : "alert-success"}`;
+        resultado.hidden = false;
+        document.getElementById("archivo-importar-jornadas").value = "";
+        mostrarMensaje(resumen.textContent, importacion.errores.length ? "warning" : "success");
+
+        try {
+            await cargarJornadas();
+        } catch (error) {
+            console.error("Las jornadas se importaron, pero no se pudo actualizar la tabla:", error);
+            mostrarMensaje(t("journeys.importRefreshError"), "warning");
+        }
+    } catch (error) {
+        console.error("No se pudieron importar las jornadas:", error);
+        resultado.className = "alert alert-danger mt-3";
+        resumen.textContent = error.message || t("journeys.importRequestError");
+        resultado.hidden = false;
+    } finally {
+        boton.disabled = false;
+        textoBoton.textContent = t("journeys.importSubmit");
     }
 }
 
@@ -202,14 +314,25 @@ function renderizarJornadas() {
                 institucionesJornada.find((item) => item.id === jornada.lugar_id)?.nombre_lugar
                     || t("journeys.columnInstitution")
             );
-            const pasillero = voluntariosJornada.find(
-                (item) => item.id === jornada.Pasillero_id
+            const pasillero = pasillerosJornada.find(
+                (item) => item.id === (
+                    jornada.Pasillero_coordinador_id || jornada.Pasillero_id
+                ) && item.tipo === (
+                    jornada.Pasillero_coordinador_id
+                        ? "coordinador_general"
+                        : "voluntario"
+                )
             );
             agregarCelda(
                 fila,
                 pasillero
-                    ? [pasillero.nombre, pasillero.apellido].filter(Boolean).join(" ")
-                    : "—"
+                    ? `${[pasillero.nombre, pasillero.apellido].filter(Boolean).join(" ")}${
+                        pasillero.tipo === "coordinador_general"
+                            ? ` (${t("historico.coordinatorRole")})`
+                            : ""
+                    }`
+                    : [jornada.pasillero_nombre, jornada.pasillero_apellido]
+                        .filter(Boolean).join(" ") || "—"
             );
 
             const estado = document.createElement("td");
@@ -232,13 +355,50 @@ function renderizarJornadas() {
             const acciones = document.createElement("td");
             acciones.className = "text-end";
             const grupoAcciones = document.createElement("div");
-            grupoAcciones.className = "d-inline-flex gap-2";
+            grupoAcciones.className = "d-inline-flex flex-wrap justify-content-end gap-2";
             if (jornada.estado === "programada" || jornada.estado === "pospuesta") {
+                const selectorPasillero = document.createElement("select");
+                selectorPasillero.className = "form-select form-select-sm";
+                selectorPasillero.setAttribute(
+                    "aria-label",
+                    t("journeys.assignPasillero"),
+                );
+                selectorPasillero.style.minWidth = "180px";
+                selectorPasillero.add(
+                    new Option(t("volunteers.unassigned"), ""),
+                );
+                pasillerosJornada.forEach((pasillero) => {
+                    selectorPasillero.add(new Option(
+                        `${[pasillero.nombre, pasillero.apellido].filter(Boolean).join(" ")}${
+                            pasillero.tipo === "coordinador_general"
+                                ? ` (${t("historico.coordinatorRole")})`
+                                : ""
+                        }`,
+                        `${pasillero.tipo}:${pasillero.id}`,
+                    ));
+                });
+                selectorPasillero.value = jornada.Pasillero_coordinador_id
+                    ? `coordinador_general:${jornada.Pasillero_coordinador_id}`
+                    : jornada.Pasillero_id
+                        ? `voluntario:${jornada.Pasillero_id}`
+                        : "";
+                grupoAcciones.appendChild(selectorPasillero);
+
+                const botonAsignar = document.createElement("button");
+                botonAsignar.type = "button";
+                botonAsignar.className = "btn btn-sm btn-outline-primary";
+                botonAsignar.textContent = t("journeys.assignPasillero");
+                botonAsignar.addEventListener(
+                    "click",
+                    () => asignarPasillero(jornada.id, selectorPasillero, botonAsignar),
+                );
+                grupoAcciones.appendChild(botonAsignar);
+
                 const boton = document.createElement("button");
                 boton.type = "button";
                 boton.className = "btn btn-sm btn-outline-warning";
                 boton.textContent = t("journeys.postpone");
-                boton.addEventListener("click", () => posponerJornada(jornada.id, boton));
+                boton.addEventListener("click", () => abrirModalPosponer(jornada.id));
                 grupoAcciones.appendChild(boton);
 
                 const botonCancelar = document.createElement("button");
@@ -270,26 +430,109 @@ function renderizarJornadas() {
     tbody.replaceChildren(...filas);
 }
 
-async function posponerJornada(jornadaId, boton) {
+async function asignarPasillero(jornadaId, selector, boton) {
+    boton.disabled = true;
+    try {
+        const response = await fetch(
+            `${ADMIN_API_URL}/jornadas/${jornadaId}/pasillero`,
+            {
+                method: "PATCH",
+                headers: {
+                    ...obtenerHeadersCoordinador(),
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                    pasillero_id: selector.value
+                        ? Number(selector.value.split(":")[1])
+                        : null,
+                    pasillero_tipo: selector.value
+                        ? selector.value.split(":")[0]
+                        : null,
+                }),
+            },
+        );
+        await leerRespuesta(response);
+        mostrarMensaje(t("journeys.assignmentSuccess"), "success");
+        await cargarJornadas();
+    } catch (error) {
+        console.error("No se pudo asignar el pasillero:", error);
+        mostrarMensaje(error.message || t("journeys.assignmentError"), "danger");
+        boton.disabled = false;
+    }
+}
+
+function abrirModalPosponer(jornadaId) {
+    jornadaIdPorPosponer = jornadaId;
+    const ahora = new Date();
+    ahora.setSeconds(0, 0);
+    ahora.setMinutes(ahora.getMinutes() + 1);
+    const minimo = [
+        ahora.getFullYear(),
+        String(ahora.getMonth() + 1).padStart(2, "0"),
+        String(ahora.getDate()).padStart(2, "0"),
+    ].join("-") + `T${String(ahora.getHours()).padStart(2, "0")}:${String(ahora.getMinutes()).padStart(2, "0")}`;
+    const campoFechaHora = document.getElementById("jornada-nueva-fecha-hora");
+    campoFechaHora.min = minimo;
+    campoFechaHora.value = "";
+    bootstrap.Modal.getOrCreateInstance(
+        document.getElementById("modal-posponer-jornada"),
+    ).show();
+}
+
+async function confirmarPosponerJornada(event) {
+    event.preventDefault();
+    const campoFechaHora = document.getElementById("jornada-nueva-fecha-hora");
+    const fechaHora = campoFechaHora.value;
+    if (!fechaHora || new Date(fechaHora).getTime() <= Date.now()) {
+        campoFechaHora.setCustomValidity(t("journeys.futureDateRequired"));
+        campoFechaHora.reportValidity();
+        return;
+    }
+    campoFechaHora.setCustomValidity("");
+    const boton = document.getElementById("btn-confirmar-posponer");
     boton.disabled = true;
     boton.textContent = t("journeys.postponing");
+    let actualizado = false;
     try {
-        const response = await fetch(`${ADMIN_API_URL}/jornadas/${jornadaId}`, {
+        const response = await fetch(`${ADMIN_API_URL}/jornadas/${jornadaIdPorPosponer}`, {
             method: "PATCH",
             headers: {
                 ...obtenerHeadersCoordinador(),
                 "Content-Type": "application/json",
             },
-            body: JSON.stringify({ estado: "pospuesta" }),
+            body: JSON.stringify({ estado: "pospuesta", fecha_hora: fechaHora }),
         });
-        await leerRespuesta(response);
-        mostrarMensaje(t("journeys.postponeSuccess"), "success");
+        const resultado = await leerRespuesta(response);
+        actualizado = true;
+        bootstrap.Modal.getOrCreateInstance(
+            document.getElementById("modal-posponer-jornada"),
+        ).hide();
+        mostrarMensaje(
+            resultado.destinatarios_notificacion === 0
+                ? t("journeys.postponeNoConfirmed")
+                : resultado.errores_notificacion > 0
+                    ? t("journeys.postponeEmailFailure", {
+                        failed: resultado.errores_notificacion,
+                        count: resultado.destinatarios_notificacion,
+                    })
+                    : t("journeys.postponeSuccess", {
+                        count: resultado.destinatarios_notificacion,
+                    }),
+            resultado.errores_notificacion > 0 ? "warning" : "success",
+        );
         await cargarJornadas();
     } catch (error) {
         console.error("No se pudo posponer la jornada:", error);
-        mostrarMensaje(error.message || t("journeys.loadError"), "danger");
+        mostrarMensaje(
+            actualizado
+                ? t("journeys.postponeRefreshError")
+                : error.message || t("journeys.postponeError"),
+            actualizado ? "warning" : "danger",
+        );
+    } finally {
         boton.disabled = false;
-        boton.textContent = t("journeys.postpone");
+        boton.textContent = t("journeys.postponeConfirm");
+        if (actualizado) jornadaIdPorPosponer = null;
     }
 }
 

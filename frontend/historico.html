@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title data-i18n="titulo_documento">Histórico - Doctor Yaso Los Teques</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="css/site.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+    <nav class="navbar navbar-expand-lg navbar-dark bg-danger shadow-sm">
+        <div class="container">
+            <a class="navbar-brand fw-bold d-flex align-items-center" href="/">
+                <img src="img/Logo_sin_fondo_dy-removebg-preview.png" alt="Logo Doctor Yaso" data-i18n-alt="alt_logo" height="40" class="me-2">
+                <span data-i18n="marca_sede">Doctor Yaso - Los Teques</span>
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse justify-content-end" id="navbarNav">
+                <ul class="navbar-nav align-items-center">
+                    <li class="nav-item">
+                        <a class="nav-link" href="/" data-i18n="nav_inicio">Inicio</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="voluntarios.html" data-i18n="nav_voluntarios">Voluntarios</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="jornadas-admin.html" data-i18n="nav_jornadas">Convocatorias</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link active" href="historico.html" data-i18n="nav_historico">Histórico</a>
+                    </li>
+                    <li class="nav-item ms-md-3">
+                        <button id="btn-lang" class="btn btn-outline-light btn-sm" type="button" aria-label="English">English</button>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container py-4 py-md-5">
+        <div class="mb-4">
+            <div>
+                <h1 class="h3 fw-bold mb-1" data-i18n="titulo_historico">Histórico Operativo</h1>
+                <p class="text-muted mb-0" data-i18n="subtitulo_historico">Gestión, registro y reportes de jornadas pasadas</p>
+            </div>
+        </div>
+
+        <ul class="nav nav-tabs mb-4" id="historico-tabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="registros-tab" data-bs-toggle="tab" data-bs-target="#registros-pane" type="button" role="tab" aria-controls="registros-pane" aria-selected="true" data-i18n="historico.operationalTab">Registros Operativos</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="estadisticas-tab" data-bs-toggle="tab" data-bs-target="#estadisticas-pane" type="button" role="tab" aria-controls="estadisticas-pane" aria-selected="false" data-i18n="historico.analyticsTab">Estadísticas y Zonas Impactadas</button>
+            </li>
+        </ul>
+
+        <div class="tab-content" id="historico-tab-content">
+            <section class="tab-pane fade show active" id="registros-pane" role="tabpanel" aria-labelledby="registros-tab" tabindex="0">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+                    <div class="d-flex flex-wrap gap-2">
+                        <button id="btn-nueva-jornada" type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalNuevaJornada">
+                            <i class="bi bi-plus-circle me-1" aria-hidden="true"></i>
+                            <span data-i18n="btn_nueva_jornada">Nueva Jornada Manual</span>
+                        </button>
+                        <button id="btn-importar-excel" type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#modalImportarExcel">
+                            <i class="bi bi-file-earmark-excel me-1" aria-hidden="true"></i>
+                            <span data-i18n="btn_importar_excel">Importar Excel</span>
+                        </button>
+                        <span class="vr mx-1 text-muted"></span>
+                        <button id="btn-exportar-excel" type="button" class="btn btn-outline-success">
+                            <i class="bi bi-file-earmark-spreadsheet me-1" aria-hidden="true"></i>
+                            <span data-i18n="btn_excel">Exportar Excel</span>
+                        </button>
+                        <button id="btn-exportar-pdf" type="button" class="btn btn-outline-danger">
+                            <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>
+                            <span data-i18n="btn_pdf">Exportar PDF</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="card border-0 shadow-sm mb-4">
+                    <div class="card-body">
+                        <div class="row g-3 align-items-end">
+                            <div class="col-md-3">
+                                <label for="selectAnio" class="form-label fw-semibold" data-i18n="label_anio">Seleccionar Año</label>
+                                <select id="selectAnio" class="form-select"></select>
+                            </div>
+                            <div class="col-md-9">
+                                <label for="buscar-jornada" class="form-label fw-semibold" data-i18n="label_buscar_jornada">Buscar jornada</label>
+                                <div class="input-group">
+                                    <span class="input-group-text" aria-hidden="true"><i class="bi bi-search"></i></span>
+                                    <input id="buscar-jornada" class="form-control" type="search" autocomplete="off" data-i18n-placeholder="placeholder_buscar_jornada" placeholder="Buscar por ID, fecha, institución o pasillero...">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card border-0 shadow-sm">
+                    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                        <h2 class="h5 fw-bold mb-0" data-i18n="titulo_tabla">Listado de Jornadas Registradas</h2>
+                        <span id="contador-jornadas" class="badge bg-secondary">0 jornada(s)</span>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-striped align-middle mb-0">
+                                <thead>
+                                    <tr>
+                                        <th data-i18n="th_id">ID</th>
+                                        <th data-i18n="th_fecha">Fecha y hora</th>
+                                        <th data-i18n="th_lugar">Institución</th>
+                                        <th data-i18n="th_pasillero">Pasillero</th>
+                                        <th data-i18n="th_estado">Estado</th>
+                                        <th class="text-end" data-i18n="th_acciones">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tabla-jornadas-registradas">
+                                    <tr><td colspan="6" class="text-center py-4 text-muted" data-i18n="msg_cargando">Cargando datos...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="tab-pane fade" id="estadisticas-pane" role="tabpanel" aria-labelledby="estadisticas-tab" tabindex="0">
+                <div class="card border-0 shadow-sm mb-4">
+                    <div class="card-body">
+                        <div class="row g-3 align-items-end">
+                            <div class="col-12 col-md-6">
+                                <label for="filtro-institucion-estadisticas" class="form-label fw-semibold" data-i18n="historico.analyticsInstitutionFilter">Institución</label>
+                                <select id="filtro-institucion-estadisticas" class="form-select"></select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <section class="row g-3 mb-4" data-i18n-aria-label="historico.summary">
+                    <div class="col-6 col-lg-3">
+                        <article class="card border-0 shadow-sm h-100">
+                            <div class="card-body">
+                                <p class="text-muted mb-1" data-i18n="historico.statsJourneys">Jornadas registradas</p>
+                                <p id="stat-jornadas" class="h3 fw-bold mb-0">0</p>
+                            </div>
+                        </article>
+                    </div>
+                    <div class="col-6 col-lg-3">
+                        <article class="card border-0 shadow-sm h-100">
+                            <div class="card-body">
+                                <p class="text-muted mb-1" data-i18n="stats_children">Pacientes niños</p>
+                                <p id="stat-pacientes-ninos" class="h3 fw-bold mb-0">0</p>
+                            </div>
+                        </article>
+                    </div>
+                    <div class="col-6 col-lg-3">
+                        <article class="card border-0 shadow-sm h-100">
+                            <div class="card-body">
+                                <p class="text-muted mb-1" data-i18n="stats_adults">Pacientes adultos</p>
+                                <p id="stat-pacientes-adultos" class="h3 fw-bold mb-0">0</p>
+                            </div>
+                        </article>
+                    </div>
+                    <div class="col-6 col-lg-3">
+                        <article class="card border-0 shadow-sm h-100">
+                            <div class="card-body">
+                                <p class="text-muted mb-1" data-i18n="historico.totalVisits">Total de visitas</p>
+                                <p id="stat-total-visitas" class="h3 fw-bold mb-0">0</p>
+                            </div>
+                        </article>
+                    </div>
+                </section>
+
+                <div class="row g-4">
+                    <div class="col-lg-6">
+                        <section class="card border-0 shadow-sm h-100" aria-labelledby="titulo-ranking-instituciones">
+                            <div class="card-header bg-white py-3">
+                                <h2 id="titulo-ranking-instituciones" class="h5 fw-bold mb-0" data-i18n="historico.impactRankingTitle">Zonas o instituciones más impactadas</h2>
+                            </div>
+                            <div class="card-body">
+                                <p class="text-muted small" data-i18n="historico.impactRankingHelp">Ranking según pacientes atendidos y jornadas registradas con los filtros actuales.</p>
+                                <ol id="ranking-instituciones" class="list-unstyled mb-0" aria-live="polite">
+                                    <li class="text-muted" data-i18n="historico.impactRankingEmpty">No hay datos para mostrar.</li>
+                                </ol>
+                            </div>
+                        </section>
+                    </div>
+                    <div class="col-lg-6">
+                        <section class="card border-0 shadow-sm h-100" aria-labelledby="titulo-grafico-instituciones">
+                            <div class="card-header bg-white py-3">
+                                <h2 id="titulo-grafico-instituciones" class="h5 fw-bold mb-0" data-i18n="historico.impactChartTitle">Pacientes atendidos por institución</h2>
+                            </div>
+                            <div class="card-body">
+                                <div class="position-relative" style="min-height: 280px">
+                                    <canvas id="grafico-instituciones" role="img" data-i18n-aria-label="historico.impactChartTitle" aria-label="Pacientes atendidos por institución"></canvas>
+                                </div>
+                            </div>
+                        </section>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- Modal Nueva Jornada Manual -->
+    <div class="modal fade" id="modalNuevaJornada" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header bg-danger text-white">
+                    <h5 class="modal-title" data-i18n="historico.manualTitle">Registrar jornada histórica</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <form id="form-nueva-jornada">
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label for="select-institucion" class="form-label" data-i18n="journeys.institution">Institución</label>
+                            <select id="select-institucion" class="form-select" required></select>
+                        </div>
+                        <div class="mb-3">
+                            <label for="input-fecha-hora" class="form-label" data-i18n="journeys.dateTime">Fecha y hora de la visita</label>
+                            <input type="datetime-local" id="input-fecha-hora" class="form-control" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="select-pasillero" class="form-label" data-i18n="journeys.pasillero">Pasillero responsable</label>
+                            <select id="select-pasillero" class="form-select" required></select>
+                        </div>
+                        <div class="mb-3">
+                            <label for="input-asistentes" class="form-label" data-i18n="historico.attendees">Voluntarios asistentes (nombre y apellido, uno por línea)</label>
+                            <textarea id="input-asistentes" class="form-control" rows="3" data-i18n-placeholder="historico.attendeesPlaceholder" placeholder="Ejemplo: Ana Pérez"></textarea>
+                        </div>
+                        <fieldset class="mb-3">
+                            <legend class="fs-6 fw-semibold" data-i18n="historico.patients">Pacientes y acompañantes</legend>
+                            <div class="row g-3">
+                                <div class="col-sm-6">
+                                    <label for="input-pacientes-ninos" class="form-label" data-i18n="historico.children">Pacientes niños</label>
+                                    <input id="input-pacientes-ninos" type="number" class="form-control" min="0" step="1" value="0" required>
+                                </div>
+                                <div class="col-sm-6">
+                                    <label for="input-pacientes-adultos" class="form-label" data-i18n="historico.adults">Pacientes adultos</label>
+                                    <input id="input-pacientes-adultos" type="number" class="form-control" min="0" step="1" value="0" required>
+                                </div>
+                                <div class="col-sm-6">
+                                    <label for="input-acompanantes-ninos" class="form-label" data-i18n="historico.childrenCompanions">Acompañantes de niños</label>
+                                    <input id="input-acompanantes-ninos" type="number" class="form-control" min="0" step="1" value="0" required>
+                                </div>
+                                <div class="col-sm-6">
+                                    <label for="input-acompanantes-adultos" class="form-label" data-i18n="historico.adultCompanions">Acompañantes de adultos</label>
+                                    <input id="input-acompanantes-adultos" type="number" class="form-control" min="0" step="1" value="0" required>
+                                </div>
+                            </div>
+                        </fieldset>
+                        <fieldset class="mb-3">
+                            <legend class="fs-6 fw-semibold" data-i18n="historico.staff">Personal presente</legend>
+                            <div class="row g-3">
+                                <div class="col-sm-6">
+                                    <label for="input-personal-medico" class="form-label" data-i18n="historico.medical">Personal médico</label>
+                                    <input id="input-personal-medico" type="number" class="form-control" min="0" step="1" value="0" required>
+                                </div>
+                                <div class="col-sm-6">
+                                    <label for="input-personal-enfermeria" class="form-label" data-i18n="historico.nursing">Enfermeras</label>
+                                    <input id="input-personal-enfermeria" type="number" class="form-control" min="0" step="1" value="0" required>
+                                </div>
+                                <div class="col-sm-6">
+                                    <label for="input-personal-limpieza" class="form-label" data-i18n="historico.cleaning">Personal de limpieza</label>
+                                    <input id="input-personal-limpieza" type="number" class="form-control" min="0" step="1" value="0" required>
+                                </div>
+                                <div class="col-sm-6">
+                                    <label for="input-personal-seguridad" class="form-label" data-i18n="historico.security">Personal de seguridad</label>
+                                    <input id="input-personal-seguridad" type="number" class="form-control" min="0" step="1" value="0" required>
+                                </div>
+                                <div class="col-sm-6">
+                                    <label for="input-personal-apoyo" class="form-label" data-i18n="historico.support">Personal de apoyo</label>
+                                    <input id="input-personal-apoyo" type="number" class="form-control" min="0" step="1" value="0" required>
+                                </div>
+                                <div class="col-sm-6">
+                                    <label for="input-pisos-visitados" class="form-label" data-i18n="historico.floors">Pisos visitados (opcional)</label>
+                                    <input id="input-pisos-visitados" type="number" class="form-control" min="0" step="1">
+                                </div>
+                            </div>
+                        </fieldset>
+                        <div class="mb-3">
+                            <label for="input-emergencia" class="form-label" data-i18n="historico.emergency">Emergencia</label>
+                            <textarea id="input-emergencia" class="form-control" rows="2"></textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label for="input-observaciones" class="form-label" data-i18n="historico.visitObservations">Observaciones de la visita</label>
+                            <textarea id="input-observaciones" class="form-control" rows="2"></textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label for="input-observaciones-volcada" class="form-label" data-i18n="historico.transcriptionObservations">Observaciones de la volcada</label>
+                            <textarea id="input-observaciones-volcada" class="form-control" rows="2"></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-i18n="common.cancel">Cancelar</button>
+                        <button type="submit" class="btn btn-primary" data-i18n="historico.save">Guardar jornada histórica</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalDetalleJornada" tabindex="-1" aria-labelledby="modalDetalleJornadaTitulo" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header bg-danger text-white">
+                    <h2 class="modal-title fs-5" id="modalDetalleJornadaTitulo" data-i18n="historico.detailTitle">Detalle de jornada</h2>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" data-i18n-aria-label="common.close" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <dl id="detalle-jornada-contenido" class="row mb-0"></dl>
+                </div>
+                <div class="modal-footer">
+                    <button id="btn-detalle-excel" type="button" class="btn btn-outline-success">
+                        <i class="bi bi-file-earmark-excel me-1" aria-hidden="true"></i><span data-i18n="btn_excel">Exportar Excel</span>
+                    </button>
+                    <button id="btn-detalle-pdf" type="button" class="btn btn-outline-danger">
+                        <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i><span data-i18n="btn_pdf">Exportar PDF</span>
+                    </button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-i18n="common.close">Cerrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Importar Excel -->
+    <div class="modal fade" id="modalImportarExcel" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header bg-success text-white">
+                    <h5 class="modal-title" data-i18n="journeys.importTitle">Importar jornadas</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <form id="form-importar-excel">
+                    <div class="modal-body">
+                        <p class="text-muted small" data-i18n="journeys.importHelp">Carga un archivo .xlsx o .csv con las columnas Fecha, Hora, Institución, Pasillero e Instrucciones.</p>
+                        <div class="mb-3">
+                            <label for="input-archivo-excel" class="form-label" data-i18n="journeys.importFile">Archivo</label>
+                            <input type="file" id="input-archivo-excel" class="form-control" accept=".xlsx, .csv" required>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-i18n="common.cancel">Cancelar</button>
+                        <button type="submit" class="btn btn-success" data-i18n="journeys.importSubmit">Importar jornadas</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts de soporte global y traducciones -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <script src="js/i18n.js?v=20261106-selector-estadisticas"></script>
+    <script src="js/historico.js?v=20261106-selector-estadisticas"></script>
+</body>
+</html>

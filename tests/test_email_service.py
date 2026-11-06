@@ -5,7 +5,6 @@ import unittest
 from unittest.mock import patch
 
 from app.email_service import (
-    OFFICIAL_MAIL_FROM,
     _enviar_correo,
     enviar_alerta_jornada,
     enviar_correo_verificacion,
@@ -22,7 +21,7 @@ class EmailServiceTests(unittest.TestCase):
                     fecha="28/10/2026",
                     hora="16:00",
                     institucion="Hospital <Central>",
-                    nombre_pasillero="Dra. Yaso",
+                    nombre_pasillero="Yaso",
                     instrucciones="Llevar <material> & agua",
                 )
             )
@@ -50,7 +49,7 @@ class EmailServiceTests(unittest.TestCase):
                         fecha="28/10/2026",
                         hora="16:00",
                         institucion="Hospital General",
-                        nombre_pasillero="Dra. Yaso",
+                        nombre_pasillero="Yaso",
                         instrucciones=None,
                     )
                 )
@@ -64,7 +63,7 @@ class EmailServiceTests(unittest.TestCase):
                         fecha="28/10/2026",
                         hora="16:00",
                         institucion="Hospital General",
-                        nombre_pasillero="Dra. Yaso",
+                        nombre_pasillero="Yaso",
                         instrucciones=None,
                     )
                 )
@@ -106,6 +105,40 @@ class EmailServiceTests(unittest.TestCase):
             'href="https://yaso.example.org/index.html?action=set-password&amp;token=abc"',
             html,
         )
+        self.assertIn(
+            "Si el botón no funciona, copia y pega este enlace en tu navegador:",
+            html,
+        )
+        self.assertIn(
+            "https://yaso.example.org/index.html?action=set-password&amp;token=abc</span>",
+            html,
+        )
+        self.assertLess(
+            html.index("</a>"),
+            html.index('<span style="color:#6c757d;">'),
+        )
+        self.assertIn(
+            "Si el botón no funciona, copia y pega este enlace en tu navegador:\n"
+            "https://yaso.example.org/index.html?action=set-password&token=abc",
+            text,
+        )
+        self.assertIn(
+            '<a href="https://yaso.example.org/index.html?action=set-password&amp;token=abc" '
+            'style="display:inline-block;',
+            html,
+        )
+        self.assertNotIn("<script", html.lower())
+
+    def test_verification_email_rejects_non_absolute_confirmation_urls(self):
+        with patch("app.email_service._enviar_correo") as send_email:
+            with self.assertRaisesRegex(ValueError, "URL HTTP o HTTPS absoluta"):
+                enviar_correo_verificacion(
+                    destinatario="voluntario@example.com",
+                    nombre="Ana",
+                    url_confirmacion="/index.html?action=login&token=abc",
+                )
+
+        send_email.assert_not_called()
 
     def test_verification_email_reports_smtp_failures(self):
         with (
@@ -127,12 +160,13 @@ class EmailServiceTests(unittest.TestCase):
         {
             "MAIL_SERVER": "smtp.example.com",
             "MAIL_PORT": "587",
-            "MAIL_USERNAME": OFFICIAL_MAIL_FROM,
+            "MAIL_USERNAME": "davinagonza2026@gmail.com",
+            "MAIL_FROM": "davinagonza2026@gmail.com",
             "MAIL_PASSWORD": "test-smtp-password",
         },
     )
     @patch("app.email_service.smtplib.SMTP")
-    def test_sender_is_official_and_smtp_auth_uses_official_account(self, smtp_factory):
+    def test_configured_gmail_sender_and_smtp_account_match(self, smtp_factory):
         smtp = smtp_factory.return_value.__enter__.return_value
 
         _enviar_correo(
@@ -143,20 +177,43 @@ class EmailServiceTests(unittest.TestCase):
         )
 
         message = smtp.send_message.call_args.args[0]
-        self.assertEqual(message["From"], OFFICIAL_MAIL_FROM)
-        smtp.login.assert_called_once_with(OFFICIAL_MAIL_FROM, "test-smtp-password")
+        self.assertEqual(message["From"], "davinagonza2026@gmail.com")
+        smtp.login.assert_called_once_with(
+            "davinagonza2026@gmail.com", "test-smtp-password"
+        )
 
     @patch.dict(
         os.environ,
         {
             "MAIL_SERVER": "smtp.example.com",
             "MAIL_USERNAME": "personal@gmail.com",
+            "MAIL_FROM": "different@gmail.com",
             "MAIL_PASSWORD": "test-smtp-password",
         },
     )
     @patch("app.email_service.smtplib.SMTP")
-    def test_personal_smtp_username_is_rejected(self, smtp_factory):
-        with self.assertRaisesRegex(RuntimeError, "MAIL_USERNAME"):
+    def test_sender_different_from_smtp_account_is_rejected(self, smtp_factory):
+        with self.assertRaisesRegex(RuntimeError, "MAIL_FROM"):
+            _enviar_correo(
+                "volunteer@example.com",
+                "Test",
+                "Plain text",
+                "<p>HTML</p>",
+            )
+        smtp_factory.assert_not_called()
+
+    @patch.dict(
+        os.environ,
+        {
+            "MAIL_SERVER": "smtp.example.com",
+            "MAIL_USERNAME": "smtp@gmail.com",
+            "MAIL_FROM": "different@gmail.com",
+            "MAIL_PASSWORD": "test-smtp-password",
+        },
+    )
+    @patch("app.email_service.smtplib.SMTP")
+    def test_nonmatching_sender_and_smtp_account_are_rejected(self, smtp_factory):
+        with self.assertRaisesRegex(RuntimeError, "MAIL_FROM"):
             _enviar_correo(
                 "volunteer@example.com",
                 "Test",
@@ -173,17 +230,18 @@ class EmailServiceTests(unittest.TestCase):
             ),
             self.assertLogs("app.email_service", level="WARNING") as captured,
         ):
-            asyncio.run(
+            errores = asyncio.run(
                 enviar_alerta_jornada(
                     destinatarios=["voluntario@example.com"],
                     fecha="28/10/2026",
                     hora="16:00",
                     institucion="Hospital General",
-                    nombre_pasillero="Dr. Chispita",
+                    nombre_pasillero="Chispita",
                     instrucciones=None,
                 )
             )
 
+        self.assertEqual(errores, 1)
         self.assertTrue(any("No se pudieron enviar 1 de 1" in log for log in captured.output))
 
     def test_cancellation_alert_identifies_cancelled_visit(self):
@@ -194,7 +252,7 @@ class EmailServiceTests(unittest.TestCase):
                     fecha="28/10/2026",
                     hora="16:00",
                     institucion="Hospital General",
-                    nombre_pasillero="Dr. Chispita",
+                    nombre_pasillero="Chispita",
                     instrucciones=None,
                     cambio=True,
                     cancelada=True,

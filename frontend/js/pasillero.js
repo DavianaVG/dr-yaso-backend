@@ -15,7 +15,10 @@ let jornadasAsignadas = [];
 let jornadaActual = null;
 
 document.addEventListener("DOMContentLoaded", () => {
-    if (!localStorage.getItem("token") || localStorage.getItem("role") !== "voluntario") {
+    if (!localStorage.getItem("token") || ![
+        "voluntario",
+        "coordinador_general",
+    ].includes(localStorage.getItem("role"))) {
         window.location.href = "index.html?action=login";
         return;
     }
@@ -178,6 +181,8 @@ function renderizarJornada() {
 async function guardarInforme(event) {
     event.preventDefault();
     if (!jornadaActual) return;
+    if (!window.confirm(t("lead.saveConfirm"))) return;
+
     const boton = document.getElementById("btn-guardar-informe");
     boton.disabled = true;
     document.getElementById("estado-guardado").textContent = t("lead.saving");
@@ -206,6 +211,8 @@ async function guardarInforme(event) {
         jornadaActual = await procesarRespuesta(response);
         renderizarJornada();
         document.getElementById("estado-guardado").textContent = t("lead.saveSuccess");
+        window.alert(t("lead.saveSuccess"));
+        window.location.href = "convocatorias.html#perfil-voluntario";
     } catch (error) {
         console.error("No se pudo guardar el informe:", error);
         document.getElementById("estado-guardado").textContent =

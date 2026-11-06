@@ -6,10 +6,11 @@ const I18N_MESSAGES = {
         "nav.home": "Inicio",
         "nav.volunteers": "Voluntarios",
         "nav.journeyManagement": "Convocatorias",
+        "nav.pasilleroControl": "Control de jornada",
         "nav.visits": "Visitas",
         "nav.convocations": "Convocatorias",
         "nav.openMenu": "Abrir menú",
-        "dashboard.pageTitle": "Dr. Yaso - Inicio",
+        "dashboard.pageTitle": "Doctor Yaso - Inicio",
         "dashboard.coordinator": "Coordinador",
         "dashboard.volunteer": "Voluntario",
         "login.title": "Iniciar sesión",
@@ -48,17 +49,18 @@ const I18N_MESSAGES = {
         "reset.failedMessage": "Ocurrió un error al intentar cambiar la contraseña.",
         "reset.connectionTitle": "Error de conexión",
         "reset.connectionMessage": "No se pudo conectar con el servidor. Inténtalo de nuevo más tarde.",
-        "volunteers.pageTitle": "Dr. Yaso - Gestión de voluntarios",
+        "volunteers.pageTitle": "Doctor Yaso - Gestión de voluntarios",
         "volunteers.title": "Voluntarios",
         "volunteers.subtitle": "Directorio operativo de la sede",
         "volunteers.refresh": "Actualizar listado",
         "volunteers.register": "Registrar",
         "volunteers.registeredTitle": "Voluntario registrado",
-        "volunteers.credentialsDescription": "Enviamos un enlace para crear una contraseña y activar la cuenta a:",
+        "volunteers.credentialsDescription": "El servidor de correo aceptó el enlace para crear una contraseña y activar la cuenta para:",
+        "volunteers.linkedCoordinatorDescription": "Perfil voluntario asociado a la cuenta existente del Coordinador General. Su acceso y contraseña no cambian.",
         "volunteers.email": "Correo:",
         "volunteers.resendPasswordLink": "Reenviar enlace para crear contraseña",
         "volunteers.resendPasswordLinkFor": "Reenviar enlace para crear contraseña a {name}",
-        "volunteers.passwordLinkSent": "Se envió un nuevo enlace al correo del voluntario.",
+        "volunteers.passwordLinkSent": "El servidor de correo aceptó el nuevo enlace. Si no llega, revisa spam/promociones.",
         "volunteers.passwordLinkError": "No se pudo reenviar el enlace para crear la contraseña.",
         "volunteers.updated": "Los datos del voluntario se actualizaron correctamente.",
         "coordinators.title": "Coordinadores Generales",
@@ -103,6 +105,20 @@ const I18N_MESSAGES = {
         "volunteers.phone": "Teléfono",
         "volunteers.status": "Estatus operativo",
         "volunteers.actions": "Acciones",
+        "volunteers.historyTitle": "Historial de asistencias",
+        "volunteers.historyYear": "Año",
+        "volunteers.historyOpen": "Ver historial de {name}",
+        "volunteers.historyLoading": "Cargando historial...",
+        "volunteers.historyError": "No se pudo cargar el historial del voluntario.",
+        "volunteers.historyTotal": "Total de visitas",
+        "volunteers.historyLead": "Como pasillero",
+        "volunteers.historyVolunteer": "Como voluntario",
+        "volunteers.previousQuarter": "Trimestre anterior",
+        "volunteers.nextQuarter": "Trimestre siguiente",
+        "volunteers.quarter1": "Ene-Feb-Mar",
+        "volunteers.quarter2": "Abr-May-Jun",
+        "volunteers.quarter3": "Jul-Agost-Sep",
+        "volunteers.quarter4": "Oct-Nov-Dic",
         "volunteers.loading": "Cargando voluntarios...",
         "volunteers.empty": "Todavía no hay voluntarios registrados.",
         "volunteers.noSearchResults": "No se encontraron voluntarios con esa búsqueda.",
@@ -140,7 +156,7 @@ const I18N_MESSAGES = {
         "volunteers.firstName": "Nombre",
         "volunteers.lastName": "Apellido",
         "volunteers.stageNameOptional": "Nombre clown (opcional)",
-        "volunteers.stageNamePlaceholder": "Ej: Dr. Sonrisa",
+        "volunteers.stageNamePlaceholder": "Ej: Sonrisa",
         "volunteers.phoneLabel": "Teléfono",
         "volunteers.phonePlaceholder": "04241465052",
         "volunteers.emailLabel": "Correo electrónico",
@@ -188,7 +204,16 @@ const I18N_MESSAGES = {
         "volunteerPortal.idNumber": "Cédula",
         "volunteerPortal.stageName": "Nombre clown (opcional)",
         "volunteerPortal.notProvided": "No indicado",
-        "volunteerPortal.historyTitle": "Mi Historial de Jornadas",
+        "volunteerPortal.historyTitle": "Historial de asistencias",
+        "volunteerPortal.previousQuarter": "Trimestre anterior",
+        "volunteerPortal.nextQuarter": "Trimestre siguiente",
+        "volunteerPortal.quarter1": "Ene-Feb-Mar",
+        "volunteerPortal.quarter2": "Abr-May-Jun",
+        "volunteerPortal.quarter3": "Jul-Ago-Sep",
+        "volunteerPortal.quarter4": "Oct-Nov-Dic",
+        "volunteerPortal.totalVisits": "Total de visitas",
+        "volunteerPortal.leadVisits": "Visitas como pasillero",
+        "volunteerPortal.volunteerVisits": "Visitas como voluntario",
         "volunteerPortal.historyDate": "Fecha",
         "volunteerPortal.historyInstitution": "Institución",
         "volunteerPortal.historyRole": "Rol",
@@ -231,7 +256,8 @@ const I18N_MESSAGES = {
         "lead.observations": "Observaciones",
         "lead.save": "Guardar informe",
         "lead.saving": "Guardando...",
-        "lead.saveSuccess": "Informe guardado correctamente.",
+        "lead.saveConfirm": "¿Estás seguro de guardar estos datos? Esta acción no se puede deshacer.",
+        "lead.saveSuccess": "Datos guardados correctamente.",
         "lead.saveError": "No se pudo guardar el informe.",
         "lead.reportReadOnly": "Esta jornada ya no está activa para editar el informe.",
         "lead.exportExcel": "Exportar Excel",
@@ -240,21 +266,85 @@ const I18N_MESSAGES = {
         "lead.requestError": "No se pudo completar la solicitud (HTTP {status}).",
         "visits.pageTitle": "Visitas - Doctor Yaso",
         "journeys.pageTitle": "Convocatorias - Doctor Yaso",
+        "historico.coordinatorRole": "Coordinador General",
+        "historico.operationalTab": "Registros Operativos",
+        "historico.analyticsTab": "Estadísticas y Zonas Impactadas",
+        "historico.analyticsInstitutionFilter": "Institución",
+        "historico.allInstitutions": "Todas las instituciones",
+        "historico.statsJourneys": "Jornadas registradas",
+        "historico.totalVisits": "Total de visitas completadas",
+        "historico.summary": "Resumen de jornadas",
+        "historico.impactRankingTitle": "Zonas o instituciones más impactadas",
+        "historico.impactRankingHelp": "Ranking según pacientes atendidos y jornadas registradas para la institución seleccionada.",
+        "historico.impactRankingEmpty": "No hay datos para mostrar.",
+        "historico.impactRankingValues": "{patients} pacientes · {visits} jornadas",
+        "historico.impactRankingProgress": "Pacientes atendidos en {institution}",
+        "historico.unknownInstitution": "Institución sin nombre",
+        "historico.impactChartTitle": "Pacientes atendidos por institución",
+        "historico.impactChartDataset": "Pacientes atendidos",
+        "historico.impactChartTooltip": "{patients} pacientes",
+        "historico.impactChartAxis": "Pacientes atendidos",
+        "historico.manualTitle": "Registrar jornada histórica",
+        "historico.save": "Guardar jornada histórica",
+        "historico.attendees": "Voluntarios asistentes (nombre y apellido, uno por línea)",
+        "historico.attendeesPlaceholder": "Ejemplo: Ana Pérez",
+        "historico.attendeeNameError": "Cada asistente debe incluir nombre y apellido.",
+        "historico.patients": "Pacientes y acompañantes",
+        "historico.children": "Pacientes niños",
+        "historico.adults": "Pacientes adultos",
+        "historico.childrenCompanions": "Acompañantes de niños",
+        "historico.adultCompanions": "Acompañantes de adultos",
+        "historico.companionsTotal": "Acompañantes en total",
+        "historico.staff": "Personal presente",
+        "historico.medical": "Personal médico",
+        "historico.nursing": "Enfermeras",
+        "historico.cleaning": "Personal de limpieza",
+        "historico.security": "Personal de seguridad",
+        "historico.support": "Personal de apoyo",
+        "historico.floors": "Pisos visitados (opcional)",
+        "historico.emergency": "Emergencia",
+        "historico.visitObservations": "Observaciones de la visita",
+        "historico.transcriptionObservations": "Observaciones de la volcada",
+        "historico.detailTitle": "Detalle de jornada",
+        "historico.openDetails": "Abrir detalles de la jornada {id}",
+        "historico.detailId": "ID de jornada",
+        "historico.detailDate": "Fecha y hora",
+        "historico.detailInstitution": "Institución",
+        "historico.detailPasillero": "Pasillero responsable",
+        "historico.detailStatus": "Estado",
+        "historico.notRecorded": "No registrado",
         "journeys.title": "Convocatorias",
         "journeys.subtitle": "Programa visitas y notifica a los voluntarios activos.",
         "journeys.createTitle": "Programar nueva jornada",
+        "journeys.manualCreateButton": "Nueva Jornada Manual",
+        "journeys.closeManualForm": "Cerrar",
         "journeys.institution": "Institución",
         "journeys.selectInstitution": "Selecciona una institución",
         "journeys.dateTime": "Fecha y hora de la visita",
         "journeys.pasillero": "Pasillero responsable",
+        "journeys.pasilleroOptional": "Pasillero responsable (opcional)",
         "journeys.selectPasillero": "Selecciona al voluntario responsable",
+        "journeys.assignPasillero": "Asignar pasillero",
+        "journeys.assignmentSuccess": "El pasillero de la jornada se actualizó correctamente.",
+        "journeys.assignmentError": "No se pudo actualizar el pasillero de la jornada.",
         "journeys.instructions": "Instrucciones especiales (opcional)",
         "journeys.instructionsHelp": "Estas instrucciones se incluirán en la convocatoria enviada por correo.",
         "journeys.create": "Crear jornada y enviar alertas",
         "journeys.creating": "Creando jornada...",
         "journeys.createSuccess": "Jornada creada. Se procesarán las alertas para voluntarios activos.",
         "journeys.loadError": "No se pudieron cargar instituciones, voluntarios o jornadas.",
-        "journeys.catalogEmpty": "No hay instituciones activas o voluntarios elegibles. Registra ambos antes de programar.",
+        "journeys.catalogEmpty": "No hay instituciones activas. Registra una institución antes de programar.",
+        "journeys.importButton": "Importar Excel",
+        "journeys.importTitle": "Importar jornadas",
+        "journeys.importHelp": "Carga un archivo .xlsx o .csv con las columnas Fecha, Hora, Institución, Pasillero e Instrucciones. Pasillero e Instrucciones son opcionales. Para asignar un pasillero, usa su nombre y apellido completo.",
+        "journeys.importFile": "Archivo",
+        "journeys.importSubmit": "Importar jornadas",
+        "journeys.importing": "Importando...",
+        "journeys.importResult": "Se importaron {count} jornadas correctamente.",
+        "journeys.importResultErrors": "Se importaron {count} jornadas correctamente. {errors} filas tienen errores.",
+        "journeys.importRowError": "Fila {row}: {error}",
+        "journeys.importRequestError": "No se pudo importar el archivo.",
+        "journeys.importRefreshError": "Las jornadas se importaron, pero no se pudo actualizar la tabla.",
         "journeys.listTitle": "Jornadas programadas",
         "journeys.loading": "Cargando jornadas...",
         "journeys.empty": "No hay jornadas registradas.",
@@ -264,10 +354,19 @@ const I18N_MESSAGES = {
         "journeys.columnStatus": "Estado",
         "journeys.columnActions": "Acciones",
         "journeys.postpone": "Posponer",
+        "journeys.postponeTitle": "Posponer jornada",
+        "journeys.newDateTime": "Nueva fecha y hora",
+        "journeys.postponeHelp": "Debe ser una fecha futura. Se notificará por correo a quienes confirmaron asistencia.",
+        "journeys.postponeConfirm": "Actualizar horario",
+        "journeys.futureDateRequired": "Selecciona una fecha y hora futuras.",
         "journeys.postponing": "Actualizando...",
         "journeys.postponed": "Pospuesta",
         "journeys.completed": "Completada",
-        "journeys.postponeSuccess": "La jornada se pospuso y se notificará a los voluntarios confirmados.",
+        "journeys.postponeSuccess": "Horario actualizado. El servidor de correo aceptó el aviso para {count} voluntarios confirmados.",
+        "journeys.postponeNoConfirmed": "Horario actualizado. No hay voluntarios con asistencia confirmada para notificar.",
+        "journeys.postponeEmailFailure": "Horario actualizado, pero falló el envío a {failed} de {count} voluntarios confirmados. Revisa el log del servidor.",
+        "journeys.postponeError": "No se pudo actualizar el horario de la jornada.",
+        "journeys.postponeRefreshError": "El horario se actualizó, pero no se pudo refrescar la lista.",
         "journeys.cancel": "Cancelar",
         "journeys.cancelConfirm": "¿Seguro que deseas cancelar esta jornada? Se notificará a los voluntarios confirmados.",
         "journeys.cancelSuccess": "La jornada se canceló y se notificará a los voluntarios confirmados.",
@@ -278,7 +377,79 @@ const I18N_MESSAGES = {
         "journeys.deleteSuccess": "El registro de la jornada se eliminó correctamente.",
         "journeys.deleteError": "No se pudo eliminar el registro de la jornada.",
         "journeys.requestError": "No se pudo completar la solicitud (HTTP {status}).",
-        "journeys.formError": "No se pudo crear la jornada."
+        "journeys.formError": "No se pudo crear la jornada.",
+        "visits.allJourneys": "Todas las jornadas",
+        "visits.count": "jornada(s) encontrada(s)",
+        "visits.selectYear": "No hay jornadas disponibles para exportar.",
+        titulo_pagina: "Jornadas / Visitas",
+        subtitulo_pagina: "Histórico operativo y generación de reportes",
+        tab_historial: "Visitas",
+        tab_estadisticas: "Estadísticas",
+        btn_jornada_manual: "Agregar Jornada Manual",
+        btn_importar_jornadas: "Importar Jornadas desde Excel",
+        titulo_reporte: "¿Listo para descargar el reporte?",
+        desc_reporte: "Se exportará el reporte consolidado de todas las jornadas del año seleccionado.",
+        stats_title: "Estadísticas de impacto por institución",
+        stats_filter: "Filtrar resumen por institución",
+        stats_all: "Todas las instituciones",
+        stats_visits: "Jornadas realizadas",
+        stats_children: "Pacientes niños",
+        stats_adults: "Pacientes adultos",
+        stats_companions: "Acompañantes",
+        stats_medical: "Personal médico",
+        stats_support: "Personal de apoyo",
+        stats_totalImpact: "Personas impactadas",
+        stats_chart: "Impacto por institución",
+        stats_comparison: "Comparativa de jornadas por institución",
+        stats_institution: "Institución",
+        stats_visitsShort: "Jornadas",
+        modal_crear_jornada: "Agregar Jornada Manual",
+        label_institucion: "Institución",
+        label_fecha_hora: "Fecha y hora",
+        label_pasillero: "Pasillero responsable (opcional)",
+        label_instrucciones: "Instrucciones (opcional)",
+        btn_guardar_jornada: "Guardar jornada",
+        modal_importar_excel: "Importar jornadas desde Excel",
+        ayuda_importar_excel: "Carga un archivo .xlsx o .csv con fecha, institución y pasillero opcional.",
+        label_archivo: "Archivo",
+        btn_subir_excel: "Subir y procesar",
+        modal_titulo: "Detalle del Informe de Pasillero",
+        detalle_id: "ID Jornada",
+        detalle_fecha: "Fecha y Hora",
+        detalle_institucion: "Institución",
+        detalle_pasillero: "Pasillero Responsable (opcional)",
+        alt_logo: "Logo de Doctor Yaso",
+        marca_sede: "Doctor Yaso - Los Teques",
+        aria_menu: "Abrir menú",
+        nav_inicio: "Inicio",
+        nav_voluntarios: "Voluntarios",
+        nav_jornadas: "Convocatorias",
+        nav_historico: "Histórico",
+        nav_visitas: "Histórico",
+        titulo_documento: "Histórico - Doctor Yaso Los Teques",
+        titulo_historico: "Histórico Operativo",
+        subtitulo_historico: "Gestión, registro y reportes de jornadas pasadas",
+        btn_nueva_jornada: "Nueva Jornada Manual",
+        btn_importar_excel: "Importar Excel",
+        btn_excel: "Exportar Excel",
+        btn_pdf: "Exportar PDF",
+        label_anio: "Seleccionar Año",
+        label_buscar_jornada: "Buscar jornada",
+        placeholder_buscar_jornada: "Buscar por ID, fecha, institución o pasillero...",
+        titulo_tabla: "Listado de Jornadas Registradas",
+        th_id: "ID",
+        th_fecha: "Fecha y hora",
+        th_lugar: "Institución",
+        th_pasillero: "Pasillero",
+        th_estado: "Estado",
+        th_acciones: "Acciones",
+        msg_cargando: "Cargando datos...",
+        msg_sin_jornadas: "No hay jornadas registradas.",
+        msg_error_cargar: "No se pudieron cargar las jornadas.",
+        msg_jornada_sin_asignar: "Sin asignar",
+        msg_nueva_jornada: "Nueva jornada manual",
+        msg_importar_jornadas: "Importar Excel",
+        msg_exportar_error: "No se pudo exportar el reporte."
     },
     en: {
         "language.toEnglish": "English",
@@ -287,10 +458,11 @@ const I18N_MESSAGES = {
         "nav.home": "Home",
         "nav.volunteers": "Volunteers",
         "nav.journeyManagement": "Calls",
+        "nav.pasilleroControl": "Journey control",
         "nav.visits": "Visits",
         "nav.convocations": "Calls",
         "nav.openMenu": "Open menu",
-        "dashboard.pageTitle": "Dr. Yaso - Home",
+        "dashboard.pageTitle": "Doctor Yaso - Home",
         "dashboard.coordinator": "Coordinator",
         "dashboard.volunteer": "Volunteer",
         "login.title": "Sign in",
@@ -329,17 +501,18 @@ const I18N_MESSAGES = {
         "reset.failedMessage": "An error occurred while changing the password.",
         "reset.connectionTitle": "Connection error",
         "reset.connectionMessage": "Could not connect to the server. Please try again later.",
-        "volunteers.pageTitle": "Dr. Yaso - Volunteer Management",
+        "volunteers.pageTitle": "Doctor Yaso - Volunteer Management",
         "volunteers.title": "Volunteers",
         "volunteers.subtitle": "Branch operations directory",
         "volunteers.refresh": "Refresh list",
         "volunteers.register": "Register",
         "volunteers.registeredTitle": "Volunteer registered",
-        "volunteers.credentialsDescription": "We sent a link to create a password and activate the account to:",
+        "volunteers.credentialsDescription": "The mail server accepted the password setup and account activation link for:",
+        "volunteers.linkedCoordinatorDescription": "Volunteer profile linked to the existing General Coordinator account. Their login and password remain unchanged.",
         "volunteers.email": "Email:",
         "volunteers.resendPasswordLink": "Resend password setup link",
         "volunteers.resendPasswordLinkFor": "Resend password setup link to {name}",
-        "volunteers.passwordLinkSent": "A new link was sent to the volunteer's email.",
+        "volunteers.passwordLinkSent": "The mail server accepted the new link. If it does not arrive, check spam/promotions.",
         "volunteers.passwordLinkError": "Could not resend the password setup link.",
         "volunteers.updated": "Volunteer details updated successfully.",
         "coordinators.title": "General Coordinators",
@@ -384,6 +557,20 @@ const I18N_MESSAGES = {
         "volunteers.phone": "Phone",
         "volunteers.status": "Operational status",
         "volunteers.actions": "Actions",
+        "volunteers.historyTitle": "Attendance history",
+        "volunteers.historyYear": "Year",
+        "volunteers.historyOpen": "View {name}'s history",
+        "volunteers.historyLoading": "Loading attendance history...",
+        "volunteers.historyError": "Could not load the volunteer's history.",
+        "volunteers.historyTotal": "Total visits",
+        "volunteers.historyLead": "As lead",
+        "volunteers.historyVolunteer": "As volunteer",
+        "volunteers.previousQuarter": "Previous quarter",
+        "volunteers.nextQuarter": "Next quarter",
+        "volunteers.quarter1": "Jan-Feb-Mar",
+        "volunteers.quarter2": "Apr-May-Jun",
+        "volunteers.quarter3": "Jul-Aug-Sep",
+        "volunteers.quarter4": "Oct-Nov-Dec",
         "volunteers.loading": "Loading volunteers...",
         "volunteers.empty": "No volunteers have been registered yet.",
         "volunteers.noSearchResults": "No volunteers match that search.",
@@ -421,7 +608,7 @@ const I18N_MESSAGES = {
         "volunteers.firstName": "First name",
         "volunteers.lastName": "Last name",
         "volunteers.stageNameOptional": "Clown name (optional)",
-        "volunteers.stageNamePlaceholder": "e.g. Dr. Smile",
+        "volunteers.stageNamePlaceholder": "e.g. Smile",
         "volunteers.phoneLabel": "Phone",
         "volunteers.phonePlaceholder": "04141465052",
         "volunteers.emailLabel": "Email address",
@@ -469,7 +656,16 @@ const I18N_MESSAGES = {
         "volunteerPortal.idNumber": "ID number",
         "volunteerPortal.stageName": "Clown name (optional)",
         "volunteerPortal.notProvided": "Not provided",
-        "volunteerPortal.historyTitle": "My Visit History",
+        "volunteerPortal.historyTitle": "Attendance history",
+        "volunteerPortal.previousQuarter": "Previous quarter",
+        "volunteerPortal.nextQuarter": "Next quarter",
+        "volunteerPortal.quarter1": "Jan-Feb-Mar",
+        "volunteerPortal.quarter2": "Apr-May-Jun",
+        "volunteerPortal.quarter3": "Jul-Aug-Sep",
+        "volunteerPortal.quarter4": "Oct-Nov-Dec",
+        "volunteerPortal.totalVisits": "Total visits",
+        "volunteerPortal.leadVisits": "Visits as lead",
+        "volunteerPortal.volunteerVisits": "Visits as volunteer",
         "volunteerPortal.historyDate": "Date",
         "volunteerPortal.historyInstitution": "Institution",
         "volunteerPortal.historyRole": "Role",
@@ -512,7 +708,8 @@ const I18N_MESSAGES = {
         "lead.observations": "Notes",
         "lead.save": "Save report",
         "lead.saving": "Saving...",
-        "lead.saveSuccess": "Report saved successfully.",
+        "lead.saveConfirm": "Are you sure you want to save these details? This action cannot be undone.",
+        "lead.saveSuccess": "Data saved successfully.",
         "lead.saveError": "Could not save the report.",
         "lead.reportReadOnly": "This visit is no longer active for report editing.",
         "lead.exportExcel": "Export Excel",
@@ -523,21 +720,85 @@ const I18N_MESSAGES = {
         "visits.title": "Jornadas / Visitas",
         "visits.subtitle": "Histórico operativo y generación de reportes",
         "journeys.pageTitle": "Calls - Doctor Yaso",
+        "historico.coordinatorRole": "General Coordinator",
+        "historico.operationalTab": "Operational Records",
+        "historico.analyticsTab": "Analytics and Impacted Areas",
+        "historico.analyticsInstitutionFilter": "Institution",
+        "historico.allInstitutions": "All institutions",
+        "historico.statsJourneys": "Registered visits",
+        "historico.totalVisits": "Total completed visits",
+        "historico.summary": "Visits summary",
+        "historico.impactRankingTitle": "Most impacted areas or institutions",
+        "historico.impactRankingHelp": "Ranking by patients served and visits recorded for the selected institution.",
+        "historico.impactRankingEmpty": "There is no data to display.",
+        "historico.impactRankingValues": "{patients} patients · {visits} visits",
+        "historico.impactRankingProgress": "Patients served at {institution}",
+        "historico.unknownInstitution": "Unnamed institution",
+        "historico.impactChartTitle": "Patients served by institution",
+        "historico.impactChartDataset": "Patients served",
+        "historico.impactChartTooltip": "{patients} patients",
+        "historico.impactChartAxis": "Patients served",
+        "historico.manualTitle": "Register historical visit",
+        "historico.save": "Save historical visit",
+        "historico.attendees": "Attending volunteers (first and last name, one per line)",
+        "historico.attendeesPlaceholder": "Example: Ana Perez",
+        "historico.attendeeNameError": "Enter each attendee's first and last name.",
+        "historico.patients": "Patients and companions",
+        "historico.children": "Child patients",
+        "historico.adults": "Adult patients",
+        "historico.childrenCompanions": "Child companions",
+        "historico.adultCompanions": "Adult companions",
+        "historico.companionsTotal": "Total companions",
+        "historico.staff": "Staff present",
+        "historico.medical": "Medical staff",
+        "historico.nursing": "Nurses",
+        "historico.cleaning": "Cleaning staff",
+        "historico.security": "Security staff",
+        "historico.support": "Support staff",
+        "historico.floors": "Floors visited (optional)",
+        "historico.emergency": "Emergency",
+        "historico.visitObservations": "Visit observations",
+        "historico.transcriptionObservations": "Transcription observations",
+        "historico.detailTitle": "Visit details",
+        "historico.openDetails": "Open details for visit {id}",
+        "historico.detailId": "Visit ID",
+        "historico.detailDate": "Date and time",
+        "historico.detailInstitution": "Institution",
+        "historico.detailPasillero": "Responsible lead",
+        "historico.detailStatus": "Status",
+        "historico.notRecorded": "Not recorded",
         "journeys.title": "Calls",
         "journeys.subtitle": "Schedule visits and notify active volunteers.",
         "journeys.createTitle": "Schedule a new visit",
+        "journeys.manualCreateButton": "New Manual Visit",
+        "journeys.closeManualForm": "Close",
         "journeys.institution": "Institution",
         "journeys.selectInstitution": "Select an institution",
         "journeys.dateTime": "Visit date and time",
         "journeys.pasillero": "Responsible lead clown",
+        "journeys.pasilleroOptional": "Responsible lead clown (optional)",
         "journeys.selectPasillero": "Select the responsible volunteer",
+        "journeys.assignPasillero": "Assign lead",
+        "journeys.assignmentSuccess": "The visit lead was updated successfully.",
+        "journeys.assignmentError": "Could not update the visit lead.",
         "journeys.instructions": "Special instructions (optional)",
         "journeys.instructionsHelp": "These instructions will be included in the email sent to volunteers.",
         "journeys.create": "Create visit and send alerts",
         "journeys.creating": "Creating visit...",
         "journeys.createSuccess": "Visit created. Alerts for active volunteers will be processed.",
         "journeys.loadError": "Could not load institutions, volunteers, or visits.",
-        "journeys.catalogEmpty": "No active institutions or eligible volunteers are available. Add both before scheduling.",
+        "journeys.catalogEmpty": "No active institutions are available. Add an institution before scheduling.",
+        "journeys.importButton": "Import Excel",
+        "journeys.importTitle": "Import visits",
+        "journeys.importHelp": "Upload a .xlsx or .csv file with the columns Date, Time, Institution, Lead and Instructions. Lead and Instructions are optional. Use the lead volunteer's full name to assign them.",
+        "journeys.importFile": "File",
+        "journeys.importSubmit": "Import visits",
+        "journeys.importing": "Importing...",
+        "journeys.importResult": "Successfully imported {count} visits.",
+        "journeys.importResultErrors": "Successfully imported {count} visits. {errors} rows have errors.",
+        "journeys.importRowError": "Row {row}: {error}",
+        "journeys.importRequestError": "The file could not be imported.",
+        "journeys.importRefreshError": "Visits were imported, but the table could not be refreshed.",
         "journeys.listTitle": "Scheduled visits",
         "journeys.loading": "Loading visits...",
         "journeys.empty": "No visits have been registered.",
@@ -547,10 +808,19 @@ const I18N_MESSAGES = {
         "journeys.columnStatus": "Status",
         "journeys.columnActions": "Actions",
         "journeys.postpone": "Postpone",
+        "journeys.postponeTitle": "Postpone visit",
+        "journeys.newDateTime": "New date and time",
+        "journeys.postponeHelp": "Choose a future date and time. Confirmed volunteers will be notified by email.",
+        "journeys.postponeConfirm": "Update schedule",
+        "journeys.futureDateRequired": "Choose a future date and time.",
         "journeys.postponing": "Updating...",
         "journeys.postponed": "Postponed",
         "journeys.completed": "Completed",
-        "journeys.postponeSuccess": "The visit was postponed. Confirmed volunteers will be notified.",
+        "journeys.postponeSuccess": "Schedule updated. The mail server accepted the notice for {count} volunteers who confirmed.",
+        "journeys.postponeNoConfirmed": "Schedule updated. There are no volunteers with confirmed attendance to notify.",
+        "journeys.postponeEmailFailure": "Schedule updated, but email failed for {failed} of {count} confirmed volunteers. Check the server log.",
+        "journeys.postponeError": "Could not update the visit schedule.",
+        "journeys.postponeRefreshError": "The schedule was updated, but the list could not be refreshed.",
         "journeys.cancel": "Cancel",
         "journeys.cancelConfirm": "Are you sure you want to cancel this visit? Confirmed volunteers will be notified.",
         "journeys.cancelSuccess": "The visit was cancelled. Confirmed volunteers will be notified.",
@@ -561,31 +831,142 @@ const I18N_MESSAGES = {
         "journeys.deleteSuccess": "The visit record was deleted.",
         "journeys.deleteError": "Could not delete the visit record.",
         "journeys.requestError": "The request failed (HTTP {status}).",
-        "journeys.formError": "Could not create the visit."
+        "journeys.formError": "Could not create the visit.",
+        "visits.allJourneys": "All visits",
+        "visits.count": "visit(s) found",
+        "visits.selectYear": "No visits are available to export.",
+        titulo_pagina: "Visits and Calls",
+        subtitulo_pagina: "Operational history and reporting",
+        tab_historial: "Visits",
+        tab_estadisticas: "Statistics",
+        btn_jornada_manual: "Add Manual Visit",
+        btn_importar_jornadas: "Import Visits from Excel",
+        titulo_reporte: "Ready to download the report?",
+        desc_reporte: "A consolidated report of all visits for the selected year will be exported.",
+        stats_title: "Impact statistics by institution",
+        stats_filter: "Filter summary by institution",
+        stats_all: "All institutions",
+        stats_visits: "Visits completed",
+        stats_children: "Child patients",
+        stats_adults: "Adult patients",
+        stats_companions: "Companions",
+        stats_medical: "Medical staff",
+        stats_support: "Support staff",
+        stats_totalImpact: "People impacted",
+        stats_chart: "Impact by institution",
+        stats_comparison: "Visit comparison by institution",
+        stats_institution: "Institution",
+        stats_visitsShort: "Visits",
+        modal_crear_jornada: "Add Manual Visit",
+        label_institucion: "Institution",
+        label_fecha_hora: "Date and time",
+        label_pasillero: "Responsible lead clown (optional)",
+        label_instrucciones: "Instructions (optional)",
+        btn_guardar_jornada: "Save visit",
+        modal_importar_excel: "Import Visits from Excel",
+        ayuda_importar_excel: "Upload an .xlsx or .csv file with a date, institution, and optional lead clown.",
+        label_archivo: "File",
+        btn_subir_excel: "Upload and process",
+        modal_titulo: "Lead clown report details",
+        detalle_id: "Visit ID",
+        detalle_fecha: "Date and time",
+        detalle_institucion: "Institution",
+        detalle_pasillero: "Responsible lead clown",
+        alt_logo: "Doctor Yaso logo",
+        marca_sede: "Doctor Yaso - Los Teques",
+        aria_menu: "Open menu",
+        nav_inicio: "Home",
+        nav_voluntarios: "Volunteers",
+        nav_jornadas: "Calls",
+        nav_historico: "History",
+        nav_visitas: "History",
+        titulo_documento: "History - Doctor Yaso Los Teques",
+        titulo_historico: "Operational History",
+        subtitulo_historico: "Management, registration, and reports of past visits",
+        btn_nueva_jornada: "New Manual Visit",
+        btn_importar_excel: "Import Excel",
+        btn_excel: "Export Excel",
+        btn_pdf: "Export PDF",
+        label_anio: "Select Year",
+        label_buscar_jornada: "Search visits",
+        placeholder_buscar_jornada: "Search by ID, date, institution, or lead...",
+        titulo_tabla: "Registered Visits",
+        th_id: "ID",
+        th_fecha: "Date and time",
+        th_lugar: "Institution",
+        th_pasillero: "Lead clown",
+        th_estado: "Status",
+        th_acciones: "Actions",
+        msg_cargando: "Loading data...",
+        msg_sin_jornadas: "No visits have been registered.",
+        msg_error_cargar: "Could not load visits.",
+        msg_jornada_sin_asignar: "Unassigned",
+        msg_nueva_jornada: "New manual visit",
+        msg_importar_jornadas: "Import Excel",
+        msg_exportar_error: "Could not export the report."
     }
 };
+// Validación global de sesión por defecto
+function verificarSesion() {
+    return localStorage.getItem("token");
+}
+
+function obtenerValorDiccionario(obj, path) {
+    if (typeof obj[path] === "string") return obj[path];
+    const value = path.split(".").reduce(
+        (current, part) => current && current[part],
+        obj,
+    );
+    return typeof value === "string" ? value : path;
+}
+
+function actualizarTextosUI(root = document) {
+    const lang = localStorage.getItem("dr-yas-lang")
+        || localStorage.getItem("dr-yaso-language")
+        || "es";
+    const dict = I18N_MESSAGES[lang] || I18N_MESSAGES.es;
+    const traducir = (key) => {
+        const value = obtenerValorDiccionario(dict, key);
+        return value === key && dict !== I18N_MESSAGES.es
+            ? obtenerValorDiccionario(I18N_MESSAGES.es, key)
+            : value;
+    };
+    const elements = [];
+    if (root instanceof Element && root.matches("[data-i18n]")) {
+        elements.push(root);
+    }
+    root.querySelectorAll?.("[data-i18n]").forEach((element) => elements.push(element));
+    elements.forEach((element) => {
+        element.textContent = traducir(element.getAttribute("data-i18n"));
+    });
+
+    root.querySelectorAll?.("[data-i18n-placeholder]").forEach((element) => {
+        element.placeholder = traducir(element.getAttribute("data-i18n-placeholder"));
+    });
+}
 
 const I18n = (() => {
     const storageKey = "dr-yaso-language";
-    let language = localStorage.getItem(storageKey) === "en" ? "en" : "es";
+    let language = (
+        localStorage.getItem("dr-yas-lang")
+        || localStorage.getItem(storageKey)
+    ) === "en" ? "en" : "es";
 
     function t(key, values = {}) {
-        const template = I18N_MESSAGES[language][key] ?? I18N_MESSAGES.es[key] ?? key;
+        const traduccion = obtenerValorDiccionario(I18N_MESSAGES[language], key);
+        const template = traduccion === key && language !== "es"
+            ? obtenerValorDiccionario(I18N_MESSAGES.es, key)
+            : traduccion;
         return template.replace(/\{(\w+)\}/g, (match, name) => values[name] ?? match);
     }
 
     function apply(root = document) {
+        language = (
+            localStorage.getItem("dr-yas-lang")
+            || localStorage.getItem(storageKey)
+        ) === "en" ? "en" : "es";
         document.documentElement.lang = language;
-        if (root instanceof Element && root.matches("[data-i18n]")) {
-            root.textContent = t(root.dataset.i18n);
-        }
-
-        root.querySelectorAll?.("[data-i18n]").forEach((element) => {
-            element.textContent = t(element.dataset.i18n);
-        });
-        root.querySelectorAll?.("[data-i18n-placeholder]").forEach((element) => {
-            element.placeholder = t(element.dataset.i18nPlaceholder);
-        });
+        actualizarTextosUI(root);
         root.querySelectorAll?.("[data-i18n-title]").forEach((element) => {
             element.title = t(element.dataset.i18nTitle);
         });
@@ -596,21 +977,23 @@ const I18n = (() => {
             element.setAttribute("aria-label", t(element.dataset.i18nAriaLabel));
         });
 
-        const pageTitle = document.querySelector("title[data-i18n]");
+        const pageTitle = root.querySelector?.("title[data-i18n]");
         if (pageTitle) pageTitle.textContent = t(pageTitle.dataset.i18n);
 
-        const toggle = document.getElementById("language-toggle");
-        if (toggle) {
-            const targetLanguageKey = language === "es" ? "language.toEnglish" : "language.toSpanish";
+        root.querySelectorAll?.("#language-toggle, #btn-lang").forEach((toggle) => {
+            const targetLanguageKey = language === "es"
+                ? "language.toEnglish"
+                : "language.toSpanish";
             toggle.textContent = t(targetLanguageKey);
             toggle.setAttribute("aria-label", t(targetLanguageKey));
-        }
+        });
     }
 
     function setLanguage(nextLanguage) {
         if (!I18N_MESSAGES[nextLanguage]) return;
         language = nextLanguage;
         localStorage.setItem(storageKey, language);
+        localStorage.setItem("dr-yas-lang", language);
         apply();
         document.dispatchEvent(new CustomEvent("dr-yaso-language-change", { detail: { language } }));
     }
@@ -619,13 +1002,94 @@ const I18n = (() => {
         setLanguage(language === "es" ? "en" : "es");
     }
 
-    document.addEventListener("DOMContentLoaded", () => {
-        document.getElementById("language-toggle")?.addEventListener("click", toggleLanguage);
+    function inicializarI18n() {
+        document.querySelectorAll("#language-toggle, #btn-lang").forEach((toggle) => {
+            toggle.addEventListener("click", toggleLanguage);
+        });
         apply();
-    });
+        configurarRenovacionSesion();
+    }
+
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", inicializarI18n, { once: true });
+    } else {
+        inicializarI18n();
+    }
 
     return { t, apply, setLanguage, getLanguage: () => language };
 })();
 
 window.I18n = I18n;
 window.t = I18n.t;
+window.actualizarTextosUI = actualizarTextosUI;
+window.obtenerValorDiccionario = obtenerValorDiccionario;
+
+function configurarRenovacionSesion() {
+    const intervaloMinimoMs = 5 * 60 * 1000;
+    const umbralRenovacionSegundos = 6 * 60 * 60;
+    let ultimoIntento = 0;
+    let renovando = false;
+
+    async function renovarSiNecesario() {
+        const token = localStorage.getItem("token");
+        if (!token || renovando) return;
+
+        let expiracion;
+        try {
+            const segmento = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+            const segmentoRelleno = segmento.padEnd(
+                segmento.length + (4 - segmento.length % 4) % 4,
+                "=",
+            );
+            const payload = JSON.parse(
+                atob(segmentoRelleno),
+            );
+            expiracion = Number(payload.exp);
+        } catch (error) {
+            console.error("No se pudo leer la expiración de la sesión.", error);
+            return;
+        }
+        if (!Number.isFinite(expiracion) || expiracion - Date.now() / 1000 > umbralRenovacionSegundos) {
+            return;
+        }
+
+        renovando = true;
+        try {
+            const response = await fetch("/api/auth/refresh", {
+                method: "POST",
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            if (response.status === 401) {
+                localStorage.removeItem("token");
+                localStorage.removeItem("role");
+                if (!window.location.pathname.endsWith("/index.html")) {
+                    window.location.replace("/index.html?action=login");
+                }
+                return;
+            }
+            if (!response.ok) {
+                throw new Error(`No se pudo renovar la sesión (HTTP ${response.status}).`);
+            }
+            const resultado = await response.json();
+            if (!resultado.access_token) {
+                throw new Error("La respuesta de renovación no contiene un token.");
+            }
+            localStorage.setItem("token", resultado.access_token);
+        } catch (error) {
+            console.error("Error al renovar la sesión activa:", error);
+        } finally {
+            renovando = false;
+        }
+    }
+
+    const actividad = () => {
+        const ahora = Date.now();
+        if (ahora - ultimoIntento < intervaloMinimoMs) return;
+        ultimoIntento = ahora;
+        void renovarSiNecesario();
+    };
+    ["pointerdown", "keydown", "touchstart", "scroll"].forEach((evento) => {
+        document.addEventListener(evento, actividad, { passive: true });
+    });
+    void renovarSiNecesario();
+}

@@ -19,22 +19,25 @@
                 <a class="nav-link" href="index.html" data-i18n="nav.home">Inicio</a>
                 <a class="nav-link" href="voluntarios.html" data-i18n="nav.volunteers">Voluntarios</a>
                 <a class="nav-link active" href="jornadas-admin.html" aria-current="page" data-i18n="nav.journeyManagement">Convocatorias</a>
-                <a class="nav-link" href="visitas.html" data-i18n="nav.visits">Visitas</a>
+                <a class="nav-link" href="pasillero.html" data-i18n="nav.pasilleroControl">Control de jornada</a>
+                <a class="nav-link" href="historico.html" data-i18n="nav_historico">Histórico</a>
                 <button class="btn btn-outline-light btn-sm ms-lg-2" id="language-toggle" type="button" aria-label="English">English</button>
             </div>
         </div>
     </nav>
 
     <main class="container pb-5">
-        <header class="mb-4">
-            <h1 class="h3 fw-bold mb-1" data-i18n="journeys.title">Convocatorias</h1>
-            <p class="text-muted mb-0" data-i18n="journeys.subtitle">Programa visitas y notifica a los voluntarios activos.</p>
+        <header class="mb-4 d-flex flex-wrap justify-content-between align-items-end gap-3">
+            <div>
+                <h1 class="h3 fw-bold mb-1" data-i18n="journeys.title">Convocatorias</h1>
+                <p class="text-muted mb-0" data-i18n="journeys.subtitle">Programa visitas y notifica a los voluntarios activos.</p>
+            </div>
         </header>
 
         <div id="mensaje-jornadas" class="alert" role="status" aria-live="polite" hidden></div>
 
-        <section class="card border-0 shadow-sm mb-4" aria-labelledby="titulo-formulario-jornada">
-            <div class="card-header bg-white py-3">
+        <section id="formulario-jornada" class="card border-0 shadow-sm mb-4" aria-labelledby="titulo-formulario-jornada">
+            <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
                 <h2 class="h5 fw-bold mb-0" id="titulo-formulario-jornada" data-i18n="journeys.createTitle">Programar nueva jornada</h2>
             </div>
             <div class="card-body">
@@ -49,11 +52,22 @@
                         <label for="jornada-fecha-hora" class="form-label fw-semibold" data-i18n="journeys.dateTime">Fecha y hora de la visita</label>
                         <input id="jornada-fecha-hora" class="form-control" type="datetime-local" required disabled>
                     </div>
-                    <div class="col-12 col-md-6">
-                        <label for="jornada-pasillero" class="form-label fw-semibold" data-i18n="journeys.pasillero">Pasillero responsable</label>
-                        <select id="jornada-pasillero" class="form-select" required disabled>
-                            <option value="" data-i18n="journeys.selectPasillero">Selecciona al voluntario responsable</option>
-                        </select>
+                    <div class="col-12">
+                        <div class="row g-3">
+                            <div class="col-12 col-md-6">
+                                <label for="jornada-pasillero" class="form-label fw-semibold" data-i18n="journeys.pasilleroOptional">Pasillero responsable (opcional)</label>
+                                <select id="jornada-pasillero" class="form-select" disabled>
+                                    <option value="" data-i18n="journeys.selectPasillero">Selecciona al voluntario responsable</option>
+                                </select>
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <label for="jornada-pasillero-busqueda" class="form-label fw-semibold">Buscar pasillero</label>
+                                <div class="input-group">
+                                    <span class="input-group-text" aria-hidden="true"><i class="bi bi-search"></i></span>
+                                    <input id="jornada-pasillero-busqueda" class="form-control" type="search" placeholder="Buscar pasillero..." autocomplete="off">
+                                </div>
+                            </div>
+                        </div>
                     </div>
                     <div class="col-12">
                         <label for="jornada-instrucciones" class="form-label fw-semibold" data-i18n="journeys.instructions">Instrucciones especiales (opcional)</label>
@@ -93,7 +107,59 @@
         </section>
     </main>
 
-    <script src="js/i18n.js"></script>
-    <script src="js/jornadas-admin.js"></script>
+    <div class="modal fade" id="modal-posponer-jornada" tabindex="-1" aria-labelledby="titulo-modal-posponer-jornada" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form id="form-posponer-jornada">
+                    <div class="modal-header bg-warning">
+                        <h2 class="modal-title h5 fw-bold" id="titulo-modal-posponer-jornada" data-i18n="journeys.postponeTitle">Posponer jornada</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar" data-i18n-aria-label="common.close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <label for="jornada-nueva-fecha-hora" class="form-label fw-semibold" data-i18n="journeys.newDateTime">Nueva fecha y hora</label>
+                        <input id="jornada-nueva-fecha-hora" class="form-control" type="datetime-local" required>
+                        <div class="form-text" data-i18n="journeys.postponeHelp">Debe ser una fecha futura. Se notificará por correo a quienes confirmaron asistencia.</div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" data-i18n="common.cancel">Cancelar</button>
+                        <button id="btn-confirmar-posponer" type="submit" class="btn btn-warning" data-i18n="journeys.postponeConfirm">Actualizar horario</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modal-importar-jornadas" tabindex="-1" aria-labelledby="titulo-modal-importar-jornadas" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form id="form-importar-jornadas">
+                    <div class="modal-header bg-danger text-white">
+                        <h2 class="modal-title h5 fw-bold" id="titulo-modal-importar-jornadas" data-i18n="journeys.importTitle">Importar jornadas</h2>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar" data-i18n-aria-label="common.close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="small text-muted" data-i18n="journeys.importHelp">Carga un archivo .xlsx o .csv con las columnas Fecha, Hora, Institución, Pasillero e Instrucciones. Pasillero e Instrucciones son opcionales. Para asignar un pasillero, usa su nombre y apellido completo.</p>
+                        <label for="archivo-importar-jornadas" class="form-label" data-i18n="journeys.importFile">Archivo</label>
+                        <input id="archivo-importar-jornadas" class="form-control" type="file" accept=".xlsx,.csv" required>
+                        <div id="resultado-importar-jornadas" class="mt-3" role="status" aria-live="polite" hidden>
+                            <p id="resumen-importar-jornadas" class="mb-2"></p>
+                            <ul id="errores-importar-jornadas" class="small text-danger mb-0"></ul>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" data-i18n="common.cancel">Cancelar</button>
+                        <button id="btn-importar-jornadas" type="submit" class="btn btn-success">
+                            <i class="bi bi-upload me-1" aria-hidden="true"></i>
+                            <span data-i18n="journeys.importSubmit">Importar jornadas</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="js/i18n.js?v=20261106-pasillero-control"></script>
+    <script src="js/jornadas-admin.js?v=20261105-posponer-fecha"></script>
 </body>
 </html>

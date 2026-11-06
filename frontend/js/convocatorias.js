@@ -5,7 +5,12 @@ const API_EXPORTAR_HISTORIAL_URL = "/api/reportes/voluntario/historial";
 let convocatorias = [];
 let historialJornadas = [];
 let estadoHistorial = "loading";
+const fechaActualHistorial = new Date();
+let trimestreHistorial = Math.floor(fechaActualHistorial.getMonth() / 3);
+let anioHistorial = fechaActualHistorial.getFullYear();
 let convocatoriaExpiryTimer = null;
+let consultandoAccesoPasillero = false;
+let idsJornadasPasillero = null;
 
 function obtenerHeadersApi(headers = {}) {
     return {
@@ -17,14 +22,21 @@ function obtenerHeadersApi(headers = {}) {
 
 document.addEventListener("DOMContentLoaded", () => {
     const token = localStorage.getItem("token");
-    if (!token || localStorage.getItem("role") !== "voluntario") {
+    const role = localStorage.getItem("role");
+    if (!token || !["voluntario", "coordinador_general"].includes(role)) {
         window.location.href = "index.html?action=login";
         return;
     }
+    document.getElementById("nav-voluntarios-cg").hidden =
+        role !== "coordinador_general";
 
     document.getElementById("btn-recargar-convocatorias").addEventListener(
         "click",
         cargarConvocatorias
+    );
+    document.getElementById("acceso-panel-pasillero").addEventListener(
+        "click",
+        alternarPanelPasillero,
     );
     document.getElementById("btn-exportar-historial-pdf").addEventListener(
         "click",
@@ -34,6 +46,14 @@ document.addEventListener("DOMContentLoaded", () => {
         "click",
         () => exportarHistorial("excel")
     );
+    document.getElementById("historial-trimestre-anterior").addEventListener(
+        "click",
+        () => cambiarTrimestreHistorial(-1)
+    );
+    document.getElementById("historial-trimestre-siguiente").addEventListener(
+        "click",
+        () => cambiarTrimestreHistorial(1)
+    );
     document.addEventListener("dr-yaso-language-change", () => {
         renderizarConvocatorias();
         renderizarHistorial();
@@ -42,9 +62,15 @@ document.addEventListener("DOMContentLoaded", () => {
     cargarPerfil();
     cargarHistorial();
     cargarConvocatorias();
+    window.setInterval(cargarAccesoPanelPasillero, 15000);
+    document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") cargarAccesoPanelPasillero();
+    });
 });
 
 async function cargarAccesoPanelPasillero() {
+    if (consultandoAccesoPasillero || document.visibilityState !== "visible") return;
+    consultandoAccesoPasillero = true;
     try {
         const response = await fetch(`${API_JORNADAS_URL}/mis-asignaciones`, {
             headers: obtenerHeadersApi({
@@ -56,11 +82,34 @@ async function cargarAccesoPanelPasillero() {
             return;
         }
         const jornadasAsignadas = await response.json();
-        document.getElementById("acceso-panel-pasillero").hidden =
-            jornadasAsignadas.length === 0;
+        const acceso = document.getElementById("acceso-panel-pasillero");
+        const panel = document.getElementById("panel-control-pasillero");
+        const iframe = document.getElementById("iframe-panel-pasillero");
+        const nuevosIds = jornadasAsignadas
+            .map((jornada) => jornada.id)
+            .sort((a, b) => a - b)
+            .join(",");
+        const asignacionesCambiaron = idsJornadasPasillero !== nuevosIds;
+        idsJornadasPasillero = nuevosIds;
+        acceso.hidden = jornadasAsignadas.length === 0;
+        if (jornadasAsignadas.length === 0) {
+            panel.hidden = true;
+            acceso.setAttribute("aria-expanded", "false");
+        } else if (!iframe.hasAttribute("src") || asignacionesCambiaron) {
+            iframe.src = iframe.dataset.src;
+        }
     } catch (error) {
         console.error("No se pudo verificar el acceso al panel de pasillero:", error);
+    } finally {
+        consultandoAccesoPasillero = false;
     }
+}
+
+function alternarPanelPasillero() {
+    const boton = document.getElementById("acceso-panel-pasillero");
+    const panel = document.getElementById("panel-control-pasillero");
+    panel.hidden = !panel.hidden;
+    boton.setAttribute("aria-expanded", String(!panel.hidden));
 }
 
 function mostrarEstadoConvocatorias(clave, tipo = "info") {
@@ -150,18 +199,19 @@ function renderizarHistorial() {
     const estado = document.getElementById("estado-historial");
     const tabla = document.getElementById("tabla-historial");
     const filas = document.getElementById("filas-historial");
-    if (!estado || !tabla || !filas) return;
+    const resumen = document.getElementById("resumen-trimestral-historial");
+    if (!estado || !tabla || !filas || !resumen) return;
     document.getElementById("acciones-exportar-historial").hidden =
-        estadoHistorial !== "data";
+        estadoHistorial !== "data" || historialJornadas.length === 0;
     filas.replaceChildren();
-    tabla.hidden = estadoHistorial !== "data";
 
     const estadoClaves = {
         loading: ["volunteerPortal.historyLoading", "info"],
         error: ["volunteerPortal.historyLoadError", "danger"],
-        empty: ["volunteerPortal.historyEmpty", "secondary"],
     };
-    if (estadoHistorial !== "data") {
+    if (estadoHistorial === "loading" || estadoHistorial === "error") {
+        resumen.hidden = true;
+        tabla.hidden = true;
         const [clave, tipo] = estadoClaves[estadoHistorial];
         estado.className = `alert alert-${tipo} py-2`;
         estado.textContent = t(clave);
@@ -169,9 +219,42 @@ function renderizarHistorial() {
         return;
     }
 
+    resumen.hidden = false;
     estado.hidden = true;
     const language = I18n.getLanguage();
     const locale = language === "es" ? "es-ES" : "en-US";
+    const trimestreClave = `volunteerPortal.quarter${trimestreHistorial + 1}`;
+    document.getElementById("historial-trimestre-titulo").textContent =
+        `${t(trimestreClave)} ${anioHistorial}`;
+
+    const jornadasTrimestre = historialJornadas.filter((jornada) => {
+        const fecha = new Date(jornada.fecha_hora);
+        return fecha.getFullYear() === anioHistorial
+            && Math.floor(fecha.getMonth() / 3) === trimestreHistorial;
+    });
+    const visitasPasillero = jornadasTrimestre.filter(
+        (jornada) => jornada.rol === "Pasillero"
+    ).length;
+    const visitasVoluntario = jornadasTrimestre.filter(
+        (jornada) => jornada.rol === "Voluntario"
+    ).length;
+    document.getElementById("historial-total-visitas").textContent =
+        String(jornadasTrimestre.length);
+    document.getElementById("historial-visitas-pasillero").textContent =
+        String(visitasPasillero);
+    document.getElementById("historial-visitas-voluntario").textContent =
+        String(visitasVoluntario);
+
+    if (jornadasTrimestre.length === 0) {
+        estado.className = "alert alert-secondary py-2";
+        estado.textContent = t("volunteerPortal.historyEmpty");
+        estado.hidden = false;
+        tabla.hidden = true;
+        return;
+    }
+
+    estado.hidden = true;
+    tabla.hidden = false;
     const dateFormatter = new Intl.DateTimeFormat(locale, {
         dateStyle: "medium",
         timeStyle: "short",
@@ -183,7 +266,7 @@ function renderizarHistorial() {
         cancelada: "volunteerPortal.statusCancelled",
     };
 
-    historialJornadas.forEach((jornada) => {
+    jornadasTrimestre.forEach((jornada) => {
         const fila = document.createElement("tr");
         [
             dateFormatter.format(new Date(jornada.fecha_hora)),
@@ -197,6 +280,18 @@ function renderizarHistorial() {
         });
         filas.append(fila);
     });
+}
+
+function cambiarTrimestreHistorial(direccion) {
+    trimestreHistorial += direccion;
+    if (trimestreHistorial < 0) {
+        trimestreHistorial = 3;
+        anioHistorial -= 1;
+    } else if (trimestreHistorial > 3) {
+        trimestreHistorial = 0;
+        anioHistorial += 1;
+    }
+    renderizarHistorial();
 }
 
 async function exportarHistorial(formato) {

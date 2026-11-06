@@ -12,6 +12,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app import database, models
+from app.email_service import EmailDeliveryError
 from app.main import app
 from app.routers import auth as auth_router
 
@@ -54,6 +55,139 @@ class AuthAndPermissionTests(unittest.TestCase):
             confirmation_url,
             "https://yaso.example.org/index.html?action=login&token=test-token",
         )
+
+    def test_coordinator_can_reactivate_volunteer_without_linked_account(self):
+        coordinator = self.client.post(
+            "/api/auth/register",
+            json={
+                "email": "reactivation-admin@example.com",
+                "password": "Secret123",
+                "role": "coordinador_general",
+            },
+        )
+        self.assertEqual(coordinator.status_code, 201)
+        login = self.client.post(
+            "/api/auth/login",
+            data={
+                "username": "reactivation-admin@example.com",
+                "password": "Secret123",
+            },
+        )
+        self.assertEqual(login.status_code, 200)
+        headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+        db = database.SessionLocal()
+        try:
+            volunteer = models.Voluntario(
+                cedula="V-87654321",
+                nombre="Voluntario",
+                apellido="Reactivado",
+                email="reactivated@example.com",
+                telefono="+584141234567",
+                activo=True,
+                estatus_operativo=models.EstatusOperativo.INACTIVO,
+            )
+            db.add(volunteer)
+            db.commit()
+            volunteer_id = volunteer.id
+        finally:
+            db.close()
+
+        response = self.client.put(
+            f"/api/voluntarios/{volunteer_id}",
+            headers=headers,
+            json={
+                "cedula": "V-87654321",
+                "nombre": "Voluntario",
+                "apellido": "Reactivado",
+                "email": "reactivated@example.com",
+                "telefono": "+584141234567",
+                "activo": True,
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["activo"])
+        self.assertEqual(response.json()["estatus_operativo"], "Activo")
+
+    def test_changing_email_of_unlinked_active_volunteer_requires_activation(self):
+        coordinator = self.client.post(
+            "/api/auth/register",
+            json={
+                "email": "email-change-admin@example.com",
+                "password": "Secret123",
+                "role": "coordinador_general",
+            },
+        )
+        self.assertEqual(coordinator.status_code, 201)
+        login = self.client.post(
+            "/api/auth/login",
+            data={
+                "username": "email-change-admin@example.com",
+                "password": "Secret123",
+            },
+        )
+        self.assertEqual(login.status_code, 200)
+        headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+        db = database.SessionLocal()
+        try:
+            volunteer = models.Voluntario(
+                cedula="V-87654322",
+                nombre="Voluntaria",
+                apellido="Sin Cuenta",
+                email="old-address@example.com",
+                telefono="+584141234568",
+                activo=True,
+                estatus_operativo=models.EstatusOperativo.ACTIVO,
+            )
+            db.add(volunteer)
+            db.commit()
+            volunteer_id = volunteer.id
+        finally:
+            db.close()
+
+        with patch("app.email_service.enviar_correo_verificacion") as send_email:
+            response = self.client.put(
+                f"/api/voluntarios/{volunteer_id}",
+                headers=headers,
+                json={
+                    "cedula": "V-87654322",
+                    "nombre": "Voluntaria",
+                    "apellido": "Sin Cuenta",
+                    "email": "new-address@example.com",
+                    "telefono": "+584141234568",
+                    "activo": True,
+                },
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["estatus_operativo"], "Pendiente")
+        self.assertIsNotNone(response.json()["user_id"])
+        send_email.assert_called_once()
+        self.assertTrue(send_email.call_args.kwargs["establecer_contrasena"])
+        setup_url = send_email.call_args.kwargs["url_confirmacion"]
+        activation = self.establecer_contrasena_con_enlace(
+            setup_url,
+            "NewPassword123!",
+        )
+        self.assertEqual(activation.status_code, 200)
+
+        db = database.SessionLocal()
+        try:
+            volunteer = db.query(models.Voluntario).filter_by(
+                id=volunteer_id
+            ).one()
+            account = db.query(models.User).filter_by(
+                email="new-address@example.com"
+            ).one()
+            self.assertTrue(account.is_active)
+            self.assertEqual(
+                volunteer.estatus_operativo,
+                models.EstatusOperativo.ACTIVO,
+            )
+        finally:
+            db.close()
 
     def confirmar_correo_con_sesion(
         self,
@@ -279,15 +413,63 @@ class AuthAndPermissionTests(unittest.TestCase):
                 },
             )
         self.assertEqual(volunteer.status_code, 201)
+        self.assertFalse(volunteer.json()["cuenta_asociada_a_coordinador"])
+
+        with (
+            patch.dict("os.environ", {"APP_URL": "https://yaso.example.org"}),
+            patch(
+                "app.email_service.enviar_correo_verificacion",
+                side_effect=EmailDeliveryError("SMTP authentication failed"),
+            ),
+        ):
+            failed_creation = self.client.post(
+                "/api/voluntarios",
+                headers=headers,
+                json={
+                    "cedula": "V-87654321",
+                    "nombre": "Prueba",
+                    "apellido": "Correo",
+                    "email": "daviana-mail-failure@example.org",
+                    "telefono": "04125556678",
+                    "activo": True,
+                },
+            )
+        self.assertEqual(failed_creation.status_code, 502)
+        self.assertIn("El voluntario quedó registrado", failed_creation.json()["detail"])
+        listed_volunteers = self.client.get("/api/voluntarios", headers=headers)
+        self.assertIn(
+            "daviana-mail-failure@example.org",
+            {item["email"] for item in listed_volunteers.json()},
+        )
+
         previous_token = parse_qs(
             urlparse(send_email.call_args.kwargs["url_confirmacion"]).query
         )["token"][0]
+        previous_token_id = auth_router.decodificar_token_establecer_contrasena(
+            previous_token
+        )[2]
 
         resend_url = (
             f"/api/voluntarios/{volunteer.json()['id']}"
             "/reenviar-enlace-contrasena"
         )
         self.assertEqual(self.client.post(resend_url).status_code, 401)
+
+        with patch(
+            "app.email_service.enviar_correo_verificacion",
+            side_effect=EmailDeliveryError("SMTP authentication failed"),
+        ):
+            failed_resend = self.client.post(resend_url, headers=headers)
+        self.assertEqual(failed_resend.status_code, 502)
+        self.assertIn("No se pudo confirmar el envío", failed_resend.json()["detail"])
+        db = database.SessionLocal()
+        try:
+            user = db.query(models.User).filter_by(
+                email="daviana-resend@example.org"
+            ).one()
+            self.assertEqual(user.email_verification_token_id, previous_token_id)
+        finally:
+            db.close()
 
         with (
             patch.dict("os.environ", {"APP_URL": "https://yaso.example.org"}),
@@ -341,6 +523,44 @@ class AuthAndPermissionTests(unittest.TestCase):
             self.client.post(resend_url, headers=headers).status_code,
             404,
         )
+
+    def test_new_volunteer_profile_reports_existing_coordinator_account_link(self):
+        coordinator = self.client.post(
+            "/api/auth/register",
+            json={
+                "email": "linked-cg@example.org",
+                "password": "Coordinator123!",
+                "role": "coordinador_general",
+            },
+        )
+        self.assertEqual(coordinator.status_code, 201)
+        login = self.client.post(
+            "/api/auth/login",
+            data={
+                "username": "linked-cg@example.org",
+                "password": "Coordinator123!",
+            },
+        )
+        headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+        with patch("app.email_service.enviar_correo_verificacion") as send_email:
+            volunteer = self.client.post(
+                "/api/voluntarios",
+                headers=headers,
+                json={
+                    "cedula": "V-99887766",
+                    "nombre": "Coordinador",
+                    "apellido": "Vinculado",
+                    "email": "linked-cg@example.org",
+                    "telefono": "04125559988",
+                    "activo": True,
+                },
+            )
+
+        self.assertEqual(volunteer.status_code, 201)
+        self.assertTrue(volunteer.json()["cuenta_asociada_a_coordinador"])
+        self.assertEqual(volunteer.json()["estatus_operativo"], "Activo")
+        send_email.assert_not_called()
 
     def test_coordinador_general_can_access_voluntarios_and_voluntario_is_denied(
         self,
@@ -603,6 +823,38 @@ class AuthAndPermissionTests(unittest.TestCase):
         )
         self.assertEqual(volunteer_login.status_code, 200)
 
+        preserved_email_update = self.client.put(
+            f"/api/voluntarios/{voluntario_id}",
+            headers=headers,
+            json={
+                "cedula": "V-98765432",
+                "nombre": "Luis",
+                "apellido": "Pérez",
+                "stage_name": "Lucho",
+                "email": "luis@doctoryaso.org",
+                "telefono": "04141234567",
+                "activo": True,
+            },
+        )
+        self.assertEqual(preserved_email_update.status_code, 200)
+        self.assertEqual(
+            preserved_email_update.json()["email"], "luis@doctoryaso.org"
+        )
+
+        duplicate_email_create = self.client.post(
+            "/api/voluntarios",
+            headers=headers,
+            json={
+                "cedula": "V-98765433",
+                "nombre": "Luis",
+                "apellido": "Otro",
+                "email": "luis@doctoryaso.org",
+                "telefono": "04141234569",
+                "activo": True,
+            },
+        )
+        self.assertEqual(duplicate_email_create.status_code, 400)
+
         duplicate_volunteer = self.client.post(
             "/api/voluntarios",
             headers=headers,
@@ -732,13 +984,25 @@ class AuthAndPermissionTests(unittest.TestCase):
         with patch(
             "app.email_service.enviar_alerta_jornada", new_callable=AsyncMock
         ) as alerta_cambio:
+            alerta_cambio.return_value = 0
+            nueva_fecha_hora = datetime.now() + timedelta(days=5)
             update_response = self.client.patch(
                 f"/api/jornadas/{jornada_id}",
                 headers=headers,
-                json={"estado": "pospuesta", "instrucciones": "Nueva fecha por confirmar"},
+                json={
+                    "estado": "pospuesta",
+                    "fecha_hora": nueva_fecha_hora.isoformat(),
+                    "instrucciones": "Nueva fecha confirmada",
+                },
             )
         self.assertEqual(update_response.status_code, 200)
         self.assertEqual(update_response.json()["estado"], "pospuesta")
+        self.assertEqual(update_response.json()["destinatarios_notificacion"], 1)
+        self.assertEqual(update_response.json()["errores_notificacion"], 0)
+        self.assertEqual(
+            datetime.fromisoformat(update_response.json()["fecha_hora"]),
+            nueva_fecha_hora,
+        )
         alerta_cambio.assert_awaited_once()
         self.assertEqual(
             alerta_cambio.await_args.kwargs["destinatarios"],

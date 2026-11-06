@@ -1,14 +1,20 @@
 import logging
+import os
 
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
+from dotenv import load_dotenv
 
-SQLALCHEMY_DATABASE_URL = "sqlite:///./app.db" # O tu URL de PostgreSQL/MySQL
+load_dotenv()
 
-engine = create_engine(
-    SQLALCHEMY_DATABASE_URL, connect_args={"check_same_thread": False}
+SQLALCHEMY_DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./app.db")
+connect_args = (
+    {"check_same_thread": False}
+    if SQLALCHEMY_DATABASE_URL.startswith("sqlite")
+    else {}
 )
+engine = create_engine(SQLALCHEMY_DATABASE_URL, connect_args=connect_args)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 Base = declarative_base()
@@ -36,14 +42,24 @@ def ensure_schema() -> None:
             column["name"] for column in inspector.get_columns("jornadas")
         }
         jornada_migrations = {
+            "Pasillero_coordinador_id": "INTEGER REFERENCES users(id) ON DELETE SET NULL",
+            "pasillero_nombre": "VARCHAR(100)",
+            "pasillero_apellido": "VARCHAR(100)",
+            "pasillero_alias": "VARCHAR(100)",
             "pacientes_ninos": "INTEGER NOT NULL DEFAULT 0",
             "pacientes_adultos": "INTEGER NOT NULL DEFAULT 0",
             "acompanantes": "INTEGER NOT NULL DEFAULT 0",
+            "acompanantes_ninos": "INTEGER NOT NULL DEFAULT 0",
+            "acompanantes_adultos": "INTEGER NOT NULL DEFAULT 0",
             "personal_medico": "INTEGER NOT NULL DEFAULT 0",
+            "personal_enfermeria": "INTEGER NOT NULL DEFAULT 0",
             "personal_apoyo": "INTEGER NOT NULL DEFAULT 0",
+            "personal_limpieza": "INTEGER NOT NULL DEFAULT 0",
+            "personal_seguridad": "INTEGER NOT NULL DEFAULT 0",
             "pisos_visitados": "INTEGER",
             "emergencia_registrada": "TEXT",
             "observaciones": "TEXT",
+            "observaciones_volcada": "TEXT",
         }
         with engine.begin() as connection:
             for column, definition in jornada_migrations.items():
@@ -93,7 +109,7 @@ def ensure_schema() -> None:
                     text(
                         "UPDATE voluntarios "
                         "SET estatus_operativo = CASE "
-                        "WHEN activo = 1 THEN 'Activo' ELSE 'Inactivo' END"
+                        "WHEN activo IS TRUE THEN 'Activo' ELSE 'Inactivo' END"
                     )
                 )
 

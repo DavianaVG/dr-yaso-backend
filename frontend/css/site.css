@@ -20,6 +20,19 @@
     white-space: nowrap;
 }
 
+.tabla-voluntarios td a,
+.tabla-voluntarios a,
+.tabla-voluntarios .btn-link {
+    color: #000000 !important;
+    text-decoration: none !important;
+}
+
+.tabla-voluntarios td a:hover,
+.tabla-voluntarios .btn-link:hover {
+    color: #333333 !important;
+    text-decoration: none !important;
+}
+
 .btn-confirmar-asistencia {
     --bs-btn-color: #64c27b;
     --bs-btn-bg: transparent;
@@ -60,6 +73,15 @@
     --bs-btn-color: #dc3545;
     --bs-btn-bg: transparent;
     --bs-btn-border-color: #dc3545;
+}
+
+.table-row-clickable {
+    cursor: pointer;
+}
+
+.table-row-clickable:focus-visible {
+    outline: 2px solid #dc3545;
+    outline-offset: -2px;
 }
 
 @media (max-width: 480px) {

@@ -1,22 +1,22 @@
-from html import escape
 import hashlib
 import os
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
+from html import escape
 from typing import Literal
-from urllib.parse import quote, urlencode, urlsplit
+from urllib.parse import quote, urlencode
 
 from dotenv import load_dotenv
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.responses import RedirectResponse
 from fastapi_mail import ConnectionConfig, FastMail, MessageSchema, MessageType
 from jose import ExpiredSignatureError, JWTError, jwt
-from fastapi.responses import RedirectResponse
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app import database, email_service, models, schemas
-from app.email_service import OFFICIAL_MAIL_FROM, obtener_app_url
+from app import database, models, schemas
 from app.dependencies import get_current_user
+from app.email_service import DEFAULT_MAIL_FROM, obtener_app_url
 from app.security import (
     ALGORITHM,
     SECRET_KEY,
@@ -30,8 +30,12 @@ load_dotenv()
 conf = ConnectionConfig(
     MAIL_USERNAME=os.getenv("MAIL_USERNAME"),
     MAIL_PASSWORD=os.getenv("MAIL_PASSWORD"),
-    MAIL_FROM=OFFICIAL_MAIL_FROM,
-    MAIL_PORT=int(os.getenv("MAIL_PORT", 587)),
+    MAIL_FROM=(
+        os.getenv("MAIL_FROM")
+        or os.getenv("MAIL_USERNAME")
+        or DEFAULT_MAIL_FROM
+    ),
+    MAIL_PORT=int(os.getenv("MAIL_PORT", "587")),
     MAIL_SERVER=os.getenv("MAIL_SERVER"),
     MAIL_STARTTLS=True,
     MAIL_SSL_TLS=False,
@@ -187,10 +191,6 @@ def establecer_contrasena(
     }
 
 
-async def send_recovery_email(fast_mail: FastMail, message: MessageSchema) -> None:
-    await fast_mail.send_message(message)
-
-
 @router.post("/change-password")
 def change_password(
     data: schemas.ChangePasswordSchema,
@@ -210,9 +210,8 @@ def change_password(
 
 @router.post("/recuperar-contrasena")
 @router.post("/forgot-password", include_in_schema=False)
-def forgot_password(
+async def forgot_password(
     data: schemas.ForgotPasswordRequestSchema,
-    background_tasks: BackgroundTasks,
     db: Session = Depends(database.get_db),
 ):
     user = db.query(models.User).filter(
@@ -226,7 +225,7 @@ def forgot_password(
     if not user:
         return response
 
-    expiration = datetime.now(timezone.utc) + timedelta(minutes=15)
+    expiration = datetime.now(UTC) + timedelta(minutes=15)
     token = jwt.encode(
         {"sub": str(user.id), "type": "password_reset", "exp": expiration},
         SECRET_KEY,
@@ -256,7 +255,7 @@ def forgot_password(
         subtype=MessageType.html,
     )
     fast_mail = FastMail(conf)
-    background_tasks.add_task(send_recovery_email, fast_mail, message)
+    await fast_mail.send_message(message)
     return response
 
 

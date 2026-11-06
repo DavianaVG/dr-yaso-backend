@@ -100,6 +100,14 @@ class Jornada(Base):
     fecha_hora = Column(DateTime, nullable=False)
     lugar_id = Column(Integer, ForeignKey("instituciones.id", ondelete="RESTRICT"), nullable=False)
     Pasillero_id = Column(Integer, ForeignKey("voluntarios.id"), nullable=True)
+    Pasillero_coordinador_id = Column(
+        Integer,
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    pasillero_nombre = Column(String(100), nullable=True)
+    pasillero_apellido = Column(String(100), nullable=True)
+    pasillero_alias = Column(String(100), nullable=True)
     estado = Column(Enum(EstadoJornada), default=EstadoJornada.PROGRAMADA, nullable=False)
     instrucciones_convocatoria = Column(Text, nullable=True)
     instrucciones = synonym("instrucciones_convocatoria")
@@ -111,18 +119,46 @@ class Jornada(Base):
     pacientes_ninos = Column(Integer, nullable=False, default=0)
     pacientes_adultos = Column(Integer, nullable=False, default=0)
     acompanantes = Column(Integer, nullable=False, default=0)
+    acompanantes_ninos = Column(Integer, nullable=False, default=0)
+    acompanantes_adultos = Column(Integer, nullable=False, default=0)
     personal_medico = Column(Integer, nullable=False, default=0)
+    personal_enfermeria = Column(Integer, nullable=False, default=0)
     personal_apoyo = Column(Integer, nullable=False, default=0)
+    personal_limpieza = Column(Integer, nullable=False, default=0)
+    personal_seguridad = Column(Integer, nullable=False, default=0)
     pisos_visitados = Column(Integer, nullable=True)
     emergencia_registrada = Column(Text, nullable=True)
     observaciones = Column(Text, nullable=True)
+    observaciones_volcada = Column(Text, nullable=True)
     observaciones_cierre = Column(Text, nullable=True)
     cerrada_el = Column(DateTime, nullable=True)
 
     # Relaciones
     institucion = relationship("Institucion", back_populates="jornadas")
     coordinador_visita = relationship("Voluntario", back_populates="jornadas_coordinadas")
+    coordinador_pasillero = relationship("User", foreign_keys=[Pasillero_coordinador_id])
     asistencias = relationship("JornadaAsistencia", back_populates="jornada", cascade="all, delete-orphan")
+    asistentes_historicos = relationship(
+        "JornadaAsistente",
+        back_populates="jornada",
+        cascade="all, delete-orphan",
+    )
+
+
+class JornadaAsistente(Base):
+    __tablename__ = "jornada_asistentes"
+
+    id = Column(Integer, primary_key=True, index=True)
+    jornada_id = Column(
+        Integer,
+        ForeignKey("jornadas.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    nombre = Column(String(100), nullable=False)
+    apellido = Column(String(100), nullable=False)
+
+    jornada = relationship("Jornada", back_populates="asistentes_historicos")
 
 
 class JornadaAsistencia(Base):

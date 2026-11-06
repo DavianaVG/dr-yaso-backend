@@ -20,10 +20,13 @@ def obtener_voluntario_activo(
     db: Session,
     current_user: models.User,
 ) -> models.Voluntario:
-    if current_user.role != models.UserRole.VOLUNTARIO:
+    if current_user.role not in (
+        models.UserRole.VOLUNTARIO,
+        models.UserRole.COORDINADOR_GENERAL,
+    ):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="El perfil personal está disponible únicamente para voluntarios.",
+            detail="El perfil personal está disponible únicamente para voluntarios y CG vinculados.",
         )
     voluntario = db.query(models.Voluntario).filter(
         models.Voluntario.user_id == current_user.id,
@@ -60,6 +63,7 @@ def obtener_historial_voluntario(
             models.Jornada.fecha_hora,
             models.Institucion.nombre_lugar,
             models.Jornada.Pasillero_id,
+            models.Jornada.Pasillero_coordinador_id,
             models.Jornada.estado,
         )
         .join(
@@ -75,6 +79,7 @@ def obtener_historial_voluntario(
             or_(
                 asistencia_reportada,
                 models.Jornada.Pasillero_id == voluntario.id,
+                models.Jornada.Pasillero_coordinador_id == current_user.id,
             ),
         )
         .order_by(models.Jornada.fecha_hora.desc())
@@ -85,7 +90,12 @@ def obtener_historial_voluntario(
             "jornada_id": jornada_id,
             "fecha_hora": fecha_hora,
             "institucion": institucion,
-            "rol": "Pasillero" if pasillero_id == voluntario.id else "Voluntario",
+            "rol": (
+                "Pasillero"
+                if pasillero_id == voluntario.id
+                or pasillero_coordinador_id == current_user.id
+                else "Voluntario"
+            ),
             "estatus": estatus,
         }
         for (
@@ -93,6 +103,7 @@ def obtener_historial_voluntario(
             fecha_hora,
             institucion,
             pasillero_id,
+            pasillero_coordinador_id,
             estatus,
         ) in registros
     ]

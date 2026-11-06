@@ -24,7 +24,7 @@ def test_pasillero_can_view_roster_update_report_and_export_only_assigned_visit(
         cedula="V-11111111",
         nombre="Clara",
         apellido="Pasillero",
-        stage_name="Dra. Risa",
+        stage_name="Risa",
         email="clara@example.com",
         telefono="04120000001",
         activo=True,
@@ -42,14 +42,20 @@ def test_pasillero_can_view_roster_update_report_and_export_only_assigned_visit(
         role=models.UserRole.VOLUNTARIO,
         is_active=True,
     )
-    db.add_all([pasillero, confirmado_user, ausente_user])
+    no_confirmado_user = models.User(
+        email="no-confirmado@test.com",
+        hashed_password="hashed",
+        role=models.UserRole.VOLUNTARIO,
+        is_active=True,
+    )
+    db.add_all([pasillero, confirmado_user, ausente_user, no_confirmado_user])
     db.flush()
     confirmado = models.Voluntario(
         user_id=confirmado_user.id,
         cedula="V-22222222",
         nombre="Luis",
         apellido="Confirmado",
-        stage_name="Dr. Alegría",
+        stage_name="Alegria",
         email="luis@example.com",
         telefono="04120000002",
         activo=True,
@@ -60,9 +66,19 @@ def test_pasillero_can_view_roster_update_report_and_export_only_assigned_visit(
         cedula="V-33333333",
         nombre="Eva",
         apellido="Ausente",
-        stage_name="Dra. Nube",
+        stage_name="Nube",
         email="eva@example.com",
         telefono="04120000004",
+        activo=True,
+        estatus_operativo=models.EstatusOperativo.ACTIVO,
+    )
+    no_confirmado = models.Voluntario(
+        user_id=no_confirmado_user.id,
+        cedula="V-44444444",
+        nombre="Marta",
+        apellido="Sin confirmar",
+        email="marta@example.com",
+        telefono="04120000005",
         activo=True,
         estatus_operativo=models.EstatusOperativo.ACTIVO,
     )
@@ -71,7 +87,7 @@ def test_pasillero_can_view_roster_update_report_and_export_only_assigned_visit(
         direccion="Los Teques",
         is_active=True,
     )
-    db.add_all([confirmado, ausente, institucion])
+    db.add_all([confirmado, ausente, no_confirmado, institucion])
     db.flush()
     jornada = models.Jornada(
         fecha_hora=datetime(2026, 10, 15, 9, 0),
@@ -95,6 +111,13 @@ def test_pasillero_can_view_roster_update_report_and_export_only_assigned_visit(
                 voluntario_id=ausente.id,
                 asistio=True,
             ),
+            models.JornadaAsistencia(
+                jornada_id=jornada.id,
+                user_id=no_confirmado_user.id,
+                voluntario_id=no_confirmado.id,
+                asistio=False,
+                asistencia_reportada=True,
+            ),
         ]
     )
     db.commit()
@@ -117,7 +140,7 @@ def test_pasillero_can_view_roster_update_report_and_export_only_assigned_visit(
             "nombre": "Eva",
             "apellido": "Ausente",
             "cedula": "V-33333333",
-            "stage_name": "Dra. Nube",
+            "stage_name": "Nube",
             "asistencia_reportada": None,
         },
         {
@@ -125,10 +148,29 @@ def test_pasillero_can_view_roster_update_report_and_export_only_assigned_visit(
             "nombre": "Luis",
             "apellido": "Confirmado",
             "cedula": "V-22222222",
-            "stage_name": "Dr. Alegría",
+            "stage_name": "Alegria",
             "asistencia_reportada": None,
         }
     ]
+    assert client.get(
+        f"/api/jornadas/{jornada.id}/control",
+        headers=auth_headers_cg,
+    ).status_code == 403
+    assert client.patch(
+        f"/api/jornadas/{jornada.id}/informe",
+        headers=auth_headers_cg,
+        json={"asistencia_voluntarios": []},
+    ).status_code == 403
+
+    historico = client.get(
+        "/api/reportes/jornadas/historico?year=2026",
+        headers=auth_headers_cg,
+    )
+    assert historico.status_code == 200
+    detalle_jornada = next(
+        item for item in historico.json()["jornadas"] if item["id"] == jornada.id
+    )
+    assert detalle_jornada["voluntarios_asistentes"] == []
 
     update = client.patch(
         f"/api/jornadas/{jornada.id}/informe",
@@ -176,6 +218,21 @@ def test_pasillero_can_view_roster_update_report_and_export_only_assigned_visit(
         voluntario_id=ausente.id,
         asistencia_reportada=False,
     ).count() == 1
+    historico = client.get(
+        "/api/reportes/jornadas/historico?year=2026",
+        headers=auth_headers_cg,
+    )
+    assert historico.status_code == 200
+    detalle_jornada = next(
+        item for item in historico.json()["jornadas"] if item["id"] == jornada.id
+    )
+    assert detalle_jornada["voluntarios_asistentes"] == [
+        {
+            "nombre": "Luis",
+            "apellido": "Confirmado",
+            "cedula": "V-22222222",
+        }
+    ]
 
     export_excel = client.get(
         f"/api/reportes/jornadas/excel?jornada_id={jornada.id}",
@@ -198,7 +255,7 @@ def test_pasillero_can_view_roster_update_report_and_export_only_assigned_visit(
         jornada.id,
         "Luis Confirmado",
         "V-22222222",
-        "Dr. Alegría",
+        "Alegria",
     )
     assert len(attendees) == 2
 
@@ -210,8 +267,9 @@ def test_pasillero_can_view_roster_update_report_and_export_only_assigned_visit(
     assert export_pdf.content.startswith(b"%PDF-1.4")
     assert b"Luis Confirmado" in export_pdf.content
     assert b"V-22222222" in export_pdf.content
-    assert b"Dr. Alegr" in export_pdf.content
+    assert b"Alegria" in export_pdf.content
     assert b"Eva Ausente" not in export_pdf.content
+    assert b"Marta Sin confirmar" not in export_pdf.content
 
     second_update = client.patch(
         f"/api/jornadas/{jornada.id}/informe",
@@ -291,6 +349,117 @@ def test_pasillero_report_rejects_null_metrics(client, db, auth_headers_voluntar
         json={"pacientes_ninos": None},
     )
     assert response.status_code == 422
+
+
+def test_coordinator_volunteer_stats_count_confirmed_attendance_and_lead_visits(
+    client, db, auth_headers_cg, auth_headers_voluntario
+):
+    volunteer_user = models.User(
+        email="historial-voluntario@test.com",
+        hashed_password="hashed",
+        role=models.UserRole.VOLUNTARIO,
+        is_active=True,
+    )
+    guest_user = models.User(
+        email="historial-invitado@test.com",
+        hashed_password="hashed",
+        role=models.UserRole.VOLUNTARIO,
+        is_active=True,
+    )
+    institucion = models.Institucion(
+        nombre_lugar="Hospital historial",
+        is_active=True,
+    )
+    db.add_all([volunteer_user, guest_user, institucion])
+    db.flush()
+    volunteer = models.Voluntario(
+        user_id=volunteer_user.id,
+        cedula="V-66666666",
+        nombre="Ana",
+        apellido="Historial",
+        email="ana-historial@example.com",
+        telefono="04120000006",
+        activo=True,
+        estatus_operativo=models.EstatusOperativo.ACTIVO,
+    )
+    guest = models.Voluntario(
+        user_id=guest_user.id,
+        cedula="V-77777777",
+        nombre="Luis",
+        apellido="Invitado",
+        email="luis-historial@example.com",
+        telefono="04120000007",
+        activo=True,
+        estatus_operativo=models.EstatusOperativo.ACTIVO,
+    )
+    db.add_all([volunteer, guest])
+    db.flush()
+
+    lead_visit = models.Jornada(
+        fecha_hora=datetime(2026, 2, 10, 9, 0),
+        lugar_id=institucion.id,
+        Pasillero_id=volunteer.id,
+        estado=models.EstadoJornada.COMPLETADA,
+    )
+    attended_visit = models.Jornada(
+        fecha_hora=datetime(2026, 5, 10, 9, 0),
+        lugar_id=institucion.id,
+        estado=models.EstadoJornada.COMPLETADA,
+    )
+    unverified_visit = models.Jornada(
+        fecha_hora=datetime(2026, 8, 10, 9, 0),
+        lugar_id=institucion.id,
+        estado=models.EstadoJornada.COMPLETADA,
+    )
+    in_progress_visit = models.Jornada(
+        fecha_hora=datetime(2026, 11, 10, 9, 0),
+        lugar_id=institucion.id,
+        estado=models.EstadoJornada.PROGRAMADA,
+    )
+    db.add_all([lead_visit, attended_visit, unverified_visit, in_progress_visit])
+    db.flush()
+    db.add_all(
+        [
+            models.JornadaAsistencia(
+                jornada_id=attended_visit.id,
+                user_id=volunteer_user.id,
+                voluntario_id=volunteer.id,
+                asistio=True,
+                asistencia_reportada=True,
+            ),
+            models.JornadaAsistencia(
+                jornada_id=unverified_visit.id,
+                user_id=volunteer_user.id,
+                voluntario_id=volunteer.id,
+                asistio=True,
+                asistencia_reportada=None,
+            ),
+            models.JornadaAsistencia(
+                jornada_id=in_progress_visit.id,
+                user_id=volunteer_user.id,
+                voluntario_id=volunteer.id,
+                asistio=True,
+                asistencia_reportada=True,
+            ),
+        ]
+    )
+    db.commit()
+
+    response = client.get(
+        f"/api/voluntarios/{volunteer.id}/estadisticas",
+        headers=auth_headers_cg,
+    )
+
+    assert response.status_code == 200
+    visitas = response.json()["visitas"]
+    assert visitas == [
+        {"fecha_hora": "2026-05-10T09:00:00", "rol": "Voluntario"},
+        {"fecha_hora": "2026-02-10T09:00:00", "rol": "Pasillero"},
+    ]
+    assert client.get(
+        f"/api/voluntarios/{volunteer.id}/estadisticas",
+        headers=auth_headers_voluntario,
+    ).status_code == 403
 
 
 def test_pasillero_report_rejects_non_integer_floor_count(
