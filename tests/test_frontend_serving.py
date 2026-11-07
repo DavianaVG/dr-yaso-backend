@@ -18,6 +18,11 @@ def test_historico_es_servicio_desde_el_montaje_estatico(client):
     assert 'id="select-pasillero" class="form-select" required' in response.text
     assert 'id="selectAnio"' in response.text
     assert 'id="buscar-jornada"' in response.text
+    assert (
+        '<label for="buscar-jornada" class="form-label fw-semibold"'
+        in response.text
+    )
+    assert 'class="col-md-6">\r\n                                <label for="buscar-jornada"' in response.text
     assert 'id="btn-filtrar"' not in response.text
     assert 'id="stat-jornadas"' in response.text
     assert 'id="stat-pacientes-ninos"' in response.text
@@ -83,8 +88,18 @@ def test_historico_es_servicio_desde_el_montaje_estatico(client):
     assert "window.I18n?.apply()" in historico_js.text
     assert '"/api/jornadas/pasilleros-disponibles"' in historico_js.text
     assert "historico.attendeeNameError" in historico_js.text
+    assert "jornadaCreada.fecha_hora" in historico_js.text
+    assert 'optionTodos.value = "";' in historico_js.text
+    assert 'optionTodos.textContent = t("historico.allYears");' in historico_js.text
+    voluntarios_js = client.get("/js/voluntarios.js")
+    assert voluntarios_js.status_code == status.HTTP_200_OK
+    assert "llenarSelectorAnioHistorialVoluntario();" in voluntarios_js.text
+    assert "[...new Set(aniosVisitas)].sort((a, b) => b - a)" in voluntarios_js.text
+    assert "visitaMasReciente.getFullYear()" in voluntarios_js.text
+    assert "visitaMasReciente.getMonth() / 3" in voluntarios_js.text
     traducciones = client.get("/js/i18n.js")
     assert traducciones.status_code == status.HTTP_200_OK
+    assert '"historico.allYears": "Todos los años"' in traducciones.text
     assert 'historico.transcriptionObservations' in traducciones.text
     assert "configurarRenovacionSesion" in traducciones.text
 

@@ -369,6 +369,7 @@ async function abrirHistorialVoluntario(voluntarioId) {
         }
         if (solicitud !== solicitudHistorialVoluntario) return;
         historialVoluntarioSeleccionado = data.visitas;
+        llenarSelectorAnioHistorialVoluntario();
         estado.hidden = true;
         actualizarVistaTrimestreHistorialVoluntario();
     } catch (error) {
@@ -390,14 +391,27 @@ function cambiarTrimestreHistorialVoluntario(direccion) {
 function llenarSelectorAnioHistorialVoluntario() {
     const selector = document.getElementById("historial-voluntario-anio");
     const anioActual = new Date().getFullYear();
-    const anioMaximo = Math.max(2026, anioActual) + 10;
-    const opciones = [];
+    const aniosVisitas = historialVoluntarioSeleccionado
+        .map((visita) => new Date(visita.fecha_hora).getFullYear())
+        .filter(Number.isFinite);
+    const fechasVisitas = historialVoluntarioSeleccionado
+        .map((visita) => new Date(visita.fecha_hora))
+        .filter((fecha) => !Number.isNaN(fecha.getTime()));
+    const anios = [...new Set(aniosVisitas)].sort((a, b) => b - a);
+    if (anios.length === 0) anios.push(anioActual);
 
-    for (let anio = 2026; anio <= anioMaximo; anio += 1) {
-        opciones.push(new Option(String(anio), String(anio)));
+    selector.replaceChildren(...anios.map(
+        (anio) => new Option(String(anio), String(anio)),
+    ));
+    if (fechasVisitas.length) {
+        const visitaMasReciente = fechasVisitas.reduce(
+            (masReciente, fecha) => fecha > masReciente ? fecha : masReciente,
+        );
+        anioHistorialVoluntario = visitaMasReciente.getFullYear();
+        trimestreHistorialVoluntario = Math.floor(visitaMasReciente.getMonth() / 3);
+    } else {
+        anioHistorialVoluntario = anioActual;
     }
-    selector.replaceChildren(...opciones);
-    anioHistorialVoluntario = Math.max(2026, anioActual);
     selector.value = String(anioHistorialVoluntario);
 }
 

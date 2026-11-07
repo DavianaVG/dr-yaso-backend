@@ -223,7 +223,8 @@ function llenarFiltrosJornada() {
     if (!selectAnio) return;
 
     const anioActual = new Date().getFullYear();
-    const anioSeleccionado = Number(selectAnio.value);
+    const valorAnioSeleccionado = selectAnio.value;
+    const anioSeleccionado = Number(valorAnioSeleccionado);
     const anios = [...new Set(jornadasRegistradas
         .map((jornada) => new Date(jornada.fecha_hora).getFullYear())
         .filter(Number.isFinite))]
@@ -231,13 +232,19 @@ function llenarFiltrosJornada() {
     if (anios.length === 0) anios.push(anioActual);
 
     selectAnio.replaceChildren();
+    const optionTodos = document.createElement("option");
+    optionTodos.value = "";
+    optionTodos.textContent = t("historico.allYears");
+    selectAnio.appendChild(optionTodos);
     anios.forEach((anio) => {
         const option = document.createElement("option");
         option.value = anio;
         option.textContent = anio;
         selectAnio.appendChild(option);
     });
-    if (anios.includes(anioSeleccionado)) {
+    if (valorAnioSeleccionado === "") {
+        selectAnio.value = "";
+    } else if (anios.includes(anioSeleccionado)) {
         selectAnio.value = String(anioSeleccionado);
     } else {
         selectAnio.value = String(anios[0]);
@@ -723,7 +730,7 @@ async function crearJornadaManual(event) {
             headers: obtenerHeadersJson(),
             body: JSON.stringify(payload)
         });
-        await procesarRespuesta(response);
+        const jornadaCreada = await procesarRespuesta(response);
 
         // Cerrar modal y refrescar
         const modalEl = document.getElementById("modalNuevaJornada")
@@ -731,6 +738,12 @@ async function crearJornadaManual(event) {
         if (modalEl) bootstrap.Modal.getOrCreateInstance(modalEl).hide();
         form.reset();
         await cargarListadoJornadas();
+        const selectAnio = document.getElementById("selectAnio");
+        const anioJornada = new Date(jornadaCreada.fecha_hora).getFullYear();
+        if (selectAnio && Number.isFinite(anioJornada)) {
+            selectAnio.value = String(anioJornada);
+            renderizarJornadas();
+        }
     } catch (error) {
         window.alert(`No se pudo crear la jornada: ${error.message}`);
     }

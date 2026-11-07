@@ -425,7 +425,7 @@ def test_importar_historico_guarda_metricas_y_asistentes(
         "Acompañantes niños,Acompañantes adultos,Personal médico,Enfermeras,"
         "Personal de limpieza,Personal de seguridad,Pisos visitados,Emergencia,"
         "Observaciones de la visita,Observaciones de la volcada,Voluntarios asistentes\n"
-        f"20/10/2026 09:30,{institucion.nombre_lugar},Clara Coordinadora,"
+        f"20/10/2020 09:30,{institucion.nombre_lugar},Clara Coordinadora,"
         "4,3,2,1,2,3,1,1,4,Sin emergencia,Visita realizada,Reporte transcrito,"
         "\"Ana Pérez\nLuis Gómez\"\n"
     )
@@ -459,6 +459,14 @@ def test_importar_historico_guarda_metricas_y_asistentes(
         headers=auth_headers_voluntario,
     )
     assert any(registro["jornada_id"] == jornada.id for registro in historial.json())
+    estadisticas = client.get(
+        f"/api/voluntarios/{voluntario_asistente.id}/estadisticas",
+        headers=auth_headers_cg,
+    )
+    assert estadisticas.status_code == status.HTTP_200_OK
+    assert estadisticas.json()["visitas"] == [
+        {"fecha_hora": "2020-10-20T09:30:00", "rol": "Voluntario"}
+    ]
 
 
 def test_refrescar_sesion_emite_jwt_de_duracion_extendida(
