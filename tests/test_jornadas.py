@@ -10,6 +10,13 @@ from app.security import ALGORITHM, SECRET_KEY
 from app.volunteer_notifications import obtener_voluntarios_notificables
 
 
+def _fecha_jornada_futura() -> str:
+    return (datetime.now() + timedelta(days=30)).replace(
+        second=0,
+        microsecond=0,
+    ).isoformat()
+
+
 def test_crear_jornada_exitosa(client, auth_headers_cg):
     # 1. Crear institución para asignar la jornada
     res_inst = client.post(
@@ -21,7 +28,7 @@ def test_crear_jornada_exitosa(client, auth_headers_cg):
 
     # 2. Crear la jornada
     payload = {
-        "fecha_hora": "2026-10-15T09:00:00",
+        "fecha_hora": _fecha_jornada_futura(),
         "lugar_id": inst_id,
         "Pasillero_id": 1,
         "instrucciones_convocatoria": "Punto de encuentro en la entrada principal.",
@@ -43,7 +50,7 @@ def test_crear_jornada_sin_pasillero(client, db, auth_headers_cg):
     response = client.post(
         "/api/jornadas/",
         json={
-            "fecha_hora": "2026-10-25T09:00:00",
+            "fecha_hora": _fecha_jornada_futura(),
             "lugar_id": institucion.id,
         },
         headers=auth_headers_cg,
@@ -51,6 +58,27 @@ def test_crear_jornada_sin_pasillero(client, db, auth_headers_cg):
 
     assert response.status_code == status.HTTP_201_CREATED
     assert response.json()["Pasillero_id"] is None
+
+
+def test_crear_jornada_rechaza_fecha_pasada(client, db, auth_headers_cg):
+    institucion = models.Institucion(
+        nombre_lugar="Hospital fecha pasada",
+        is_active=True,
+    )
+    db.add(institucion)
+    db.commit()
+
+    response = client.post(
+        "/api/jornadas/",
+        json={
+            "fecha_hora": "2020-10-25T09:00:00",
+            "lugar_id": institucion.id,
+        },
+        headers=auth_headers_cg,
+    )
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert response.json()["detail"] == "La fecha y hora de la jornada deben ser futuras."
 
 
 def test_asignar_reasignar_y_desasignar_pasillero_en_vivo(
@@ -100,7 +128,7 @@ def test_asignar_reasignar_y_desasignar_pasillero_en_vivo(
     jornada_response = client.post(
         "/api/jornadas/",
         json={
-            "fecha_hora": "2026-10-25T09:00:00",
+            "fecha_hora": _fecha_jornada_futura(),
             "lugar_id": institucion.id,
         },
         headers=auth_headers_cg,
@@ -216,7 +244,7 @@ def test_coordinador_sin_nombre_aparece_y_se_puede_asignar(
     jornada = client.post(
         "/api/jornadas/",
         json={
-            "fecha_hora": "2026-10-25T09:00:00",
+            "fecha_hora": _fecha_jornada_futura(),
             "lugar_id": institucion.id,
         },
         headers=auth_headers_cg,
@@ -259,7 +287,7 @@ def test_registro_historico_y_cierre_exigen_pasillero(
     jornada_sin_pasillero = client.post(
         "/api/jornadas/",
         json={
-            "fecha_hora": "2026-10-25T09:00:00",
+            "fecha_hora": _fecha_jornada_futura(),
             "lugar_id": institucion.id,
         },
         headers=auth_headers_cg,
@@ -540,10 +568,12 @@ def test_importar_jornadas_csv_crea_filas_validas_y_reporta_errores(
     )
     db.add(institucion)
     db.commit()
+    fecha_futura = datetime.fromisoformat(_fecha_jornada_futura())
     contenido = (
         "Fecha,Hora,Institución,Pasillero,Instrucciones\n"
-        "25/10/2026,09:30,Hospital Importación,,Llegar a recepción\n"
-        "26/10/2026,10:00,Institución inexistente,,\n"
+        f"{fecha_futura:%d/%m/%Y},09:30,Hospital Importación,,Llegar a recepción\n"
+        f"{fecha_futura + timedelta(days=1):%d/%m/%Y},10:00,Institución inexistente,,\n"
+        "20/10/2020,10:00,Hospital Importación,,Fecha antigua\n"
     )
 
     response = client.post(
@@ -560,11 +590,15 @@ def test_importar_jornadas_csv_crea_filas_validas_y_reporta_errores(
             {
                 "fila": 3,
                 "error": "Institución inexistente o ambigua: Institución inexistente.",
-            }
+            },
+            {
+                "fila": 4,
+                "error": "La fecha y hora de la jornada deben ser futuras.",
+            },
         ],
     }
     jornada = db.query(models.Jornada).one()
-    assert jornada.fecha_hora == datetime(2026, 10, 25, 9, 30)
+    assert jornada.fecha_hora == fecha_futura.replace(hour=9, minute=30)
     assert jornada.lugar_id == institucion.id
     assert jornada.Pasillero_id is None
     assert jornada.instrucciones_convocatoria == "Llegar a recepción"
@@ -639,7 +673,11 @@ def test_importar_jornadas_excel_acepta_encabezados_en_ingles(
     workbook = Workbook()
     hoja = workbook.active
     hoja.append(["Date and time", "Institution", "Lead", "Instructions"])
-    hoja.append([datetime(2026, 10, 26, 11, 15), "Hospital Excel", "", "Traer materiales"])
+    fecha_futura = datetime.fromisoformat(_fecha_jornada_futura()).replace(
+        hour=11,
+        minute=15,
+    )
+    hoja.append([fecha_futura, "Hospital Excel", "", "Traer materiales"])
     archivo = BytesIO()
     workbook.save(archivo)
 
@@ -659,7 +697,7 @@ def test_importar_jornadas_excel_acepta_encabezados_en_ingles(
     assert response.json()["importadas"] == 1
     assert response.json()["errores"] == []
     jornada = db.query(models.Jornada).one()
-    assert jornada.fecha_hora == datetime(2026, 10, 26, 11, 15)
+    assert jornada.fecha_hora == fecha_futura
     assert jornada.lugar_id == institucion.id
     assert jornada.Pasillero_id is None
     assert jornada.instrucciones_convocatoria == "Traer materiales"
@@ -708,7 +746,7 @@ def test_exportar_jornadas_por_anio_devuelve_un_excel_valido(
 
 def test_crear_jornada_institucion_inexistente(client, auth_headers_cg):
     payload = {
-        "fecha_hora": "2026-10-15T09:00:00",
+        "fecha_hora": _fecha_jornada_futura(),
         "lugar_id": 9999,
         "Pasillero_id": 1,
     }
@@ -718,7 +756,7 @@ def test_crear_jornada_institucion_inexistente(client, auth_headers_cg):
 
 def test_crear_jornada_sin_permiso_voluntario(client, auth_headers_voluntario):
     payload = {
-        "fecha_hora": "2026-10-15T09:00:00",
+        "fecha_hora": _fecha_jornada_futura(),
         "lugar_id": 1,
         "Pasillero_id": 1,
     }

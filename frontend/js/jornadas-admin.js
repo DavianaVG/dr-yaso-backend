@@ -11,6 +11,10 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("form-importar-jornadas").addEventListener("submit", importarJornadas);
     document.getElementById("form-posponer-jornada").addEventListener("submit", confirmarPosponerJornada);
     document.getElementById("jornada-pasillero-busqueda").addEventListener("input", filtrarPasilleros);
+    document.getElementById("jornada-fecha-hora").addEventListener("focus", actualizarMinimoFechaJornada);
+    document.getElementById("jornada-fecha-hora").addEventListener("input", (event) => {
+        event.currentTarget.setCustomValidity("");
+    });
     document.addEventListener("dr-yaso-language-change", actualizarInterfazIdioma);
     cargarDatosFormulario();
 });
@@ -145,11 +149,23 @@ function habilitarFormulario() {
         .forEach((id) => {
             document.getElementById(id).disabled = !hayInstitucionesActivas;
         });
+    actualizarMinimoFechaJornada();
     document.getElementById("btn-crear-jornada").disabled = !hayInstitucionesActivas;
 
     if (!hayInstitucionesActivas) {
         mostrarMensaje(t("journeys.catalogEmpty"), "warning");
     }
+}
+
+function actualizarMinimoFechaJornada() {
+    const ahora = new Date();
+    const minimo = new Date(Math.ceil(ahora.getTime() / 60000) * 60000);
+    const fechaMinima = [
+        minimo.getFullYear(),
+        String(minimo.getMonth() + 1).padStart(2, "0"),
+        String(minimo.getDate()).padStart(2, "0"),
+    ].join("-") + `T${String(minimo.getHours()).padStart(2, "0")}:${String(minimo.getMinutes()).padStart(2, "0")}`;
+    document.getElementById("jornada-fecha-hora").min = fechaMinima;
 }
 
 function actualizarInterfazIdioma() {
@@ -160,6 +176,13 @@ function actualizarInterfazIdioma() {
 async function crearJornada(event) {
     event.preventDefault();
     const form = event.currentTarget;
+    actualizarMinimoFechaJornada();
+    const campoFechaHora = document.getElementById("jornada-fecha-hora");
+    campoFechaHora.setCustomValidity(
+        campoFechaHora.value && new Date(campoFechaHora.value).getTime() <= Date.now()
+            ? t("journeys.futureDateRequired")
+            : "",
+    );
     if (!form.reportValidity()) return;
 
     const boton = document.getElementById("btn-crear-jornada");

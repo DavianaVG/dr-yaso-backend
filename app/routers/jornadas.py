@@ -41,6 +41,16 @@ def _combinar_fecha_hora(fecha: str, hora: str) -> datetime:
         ) from error
 
 
+def _validar_fecha_jornada_futura(fecha_hora: datetime) -> None:
+    if fecha_hora.tzinfo is not None:
+        fecha_hora = fecha_hora.astimezone().replace(tzinfo=None)
+    if fecha_hora <= datetime.now():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="La fecha y hora de la jornada deben ser futuras.",
+        )
+
+
 def _validar_pasillero(db: Session, pasillero_id: int | None) -> models.Voluntario | None:
     if pasillero_id is None:
         return None
@@ -356,6 +366,8 @@ async def importar_jornadas(
             continue
         try:
             fecha_hora = _obtener_fecha_hora(fila, columnas)
+            if not pasillero_obligatorio and fecha_hora <= datetime.now():
+                raise ValueError("La fecha y hora de la jornada deben ser futuras.")
             nombre_institucion = str(fila[columna_institucion]).strip()
             coincidencias_institucion = instituciones.get(nombre_institucion.casefold(), [])
             if len(coincidencias_institucion) != 1:
@@ -611,6 +623,7 @@ def _crear_jornada(
     db: Session,
 ) -> models.Jornada:
     fecha_hora = data.fecha_hora or _combinar_fecha_hora(data.fecha, data.hora)
+    _validar_fecha_jornada_futura(fecha_hora)
 
     institucion = db.query(models.Institucion).filter(
         models.Institucion.id == data.lugar_id,
@@ -1256,11 +1269,11 @@ async def actualizar_jornada(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Indique la nueva fecha y hora para posponer la jornada.",
             )
-        if nueva_fecha_hora <= datetime.now():
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="La nueva fecha y hora deben ser futuras.",
-            )
+        _validar_fecha_jornada_futura(nueva_fecha_hora)
+    elif data.fecha_hora is not None:
+        _validar_fecha_jornada_futura(data.fecha_hora)
+    elif data.fecha is not None and data.hora is not None:
+        _validar_fecha_jornada_futura(_combinar_fecha_hora(data.fecha, data.hora))
 
     if data.fecha_hora is not None:
         jornada.fecha_hora = data.fecha_hora
